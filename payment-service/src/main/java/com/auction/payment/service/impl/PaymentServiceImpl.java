@@ -27,11 +27,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 @Service
 public class PaymentServiceImpl implements PaymentService {
@@ -215,7 +219,46 @@ public class PaymentServiceImpl implements PaymentService {
     public TransactionResponse getTransactionById(String transactionId) {
         PaymentTransaction tx = transactionRepository.findByTransactionId(transactionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Transaction not found: " + transactionId));
+        return mapToTransactionResponse(tx);
+    }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<TransactionResponse> getTransactionsByUserId(Long userId) {
+        List<PaymentTransaction> buyerTxs = transactionRepository.findByBuyerId(userId);
+        List<PaymentTransaction> sellerTxs = transactionRepository.findBySellerId(userId);
+
+        Map<Long, PaymentTransaction> uniqueMap = new LinkedHashMap<>();
+        if (buyerTxs != null) {
+            for (PaymentTransaction tx : buyerTxs) {
+                if (tx.getId() != null) {
+                    uniqueMap.put(tx.getId(), tx);
+                }
+            }
+        }
+        if (sellerTxs != null) {
+            for (PaymentTransaction tx : sellerTxs) {
+                if (tx.getId() != null) {
+                    uniqueMap.put(tx.getId(), tx);
+                }
+            }
+        }
+
+        return uniqueMap.values().stream()
+                .sorted((a, b) -> {
+                    if (a.getCreatedAt() != null && b.getCreatedAt() != null) {
+                        return b.getCreatedAt().compareTo(a.getCreatedAt());
+                    }
+                    if (a.getId() != null && b.getId() != null) {
+                        return b.getId().compareTo(a.getId());
+                    }
+                    return 0;
+                })
+                .map(this::mapToTransactionResponse)
+                .collect(Collectors.toList());
+    }
+
+    private TransactionResponse mapToTransactionResponse(PaymentTransaction tx) {
         return TransactionResponse.builder()
                 .id(tx.getId())
                 .transactionId(tx.getTransactionId())

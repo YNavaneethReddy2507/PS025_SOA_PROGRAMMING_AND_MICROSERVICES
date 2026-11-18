@@ -94,6 +94,7 @@ public class AuctionServiceImpl implements AuctionService {
                 .title(request.getTitle().trim())
                 .description(request.getDescription())
                 .category(request.getCategory())
+                .imageUrl(request.getImageUrl())
                 .startingPrice(request.getStartingPrice())
                 .currentPrice(request.getStartingPrice())
                 .minimumIncrement(minInc)
@@ -144,6 +145,15 @@ public class AuctionServiceImpl implements AuctionService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<AuctionResponse> getAuctionsByWinner(Long winnerId) {
+        return auctionRepository.findByWinnerId(winnerId)
+                .stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Override
     @Transactional
     public AuctionResponse updateAuction(Long id, UpdateAuctionRequest request, Long userId, String userRole) {
         ReentrantLock lock = auctionLocks.computeIfAbsent(id, k -> new ReentrantLock(true));
@@ -167,6 +177,9 @@ public class AuctionServiceImpl implements AuctionService {
             }
             if (request.getCategory() != null) {
                 auction.setCategory(request.getCategory().trim());
+            }
+            if (request.getImageUrl() != null) {
+                auction.setImageUrl(request.getImageUrl().trim());
             }
             if (request.getStartingPrice() != null) {
                 if (request.getStartingPrice().compareTo(BigDecimal.ZERO) <= 0) {
@@ -477,6 +490,7 @@ public class AuctionServiceImpl implements AuctionService {
                 .title(a.getTitle())
                 .description(a.getDescription())
                 .category(a.getCategory())
+                .imageUrl(a.getImageUrl())
                 .startingPrice(a.getStartingPrice())
                 .currentPrice(a.getCurrentPrice())
                 .minimumIncrement(a.getMinimumIncrement())

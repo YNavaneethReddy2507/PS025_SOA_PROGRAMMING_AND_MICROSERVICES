@@ -16,6 +16,8 @@ public class CreateAuctionRequest {
     @Size(max = 64, message = "Category must not exceed 64 characters")
     private String category;
 
+    private String imageUrl;
+
     @NotNull(message = "Starting price is required")
     @DecimalMin(value = "0.01", message = "Starting price must be greater than 0")
     private BigDecimal startingPrice;
@@ -37,15 +39,29 @@ public class CreateAuctionRequest {
 
     public CreateAuctionRequest(String title, String description, String category, BigDecimal startingPrice,
                                 BigDecimal reservePrice, BigDecimal minimumIncrement, LocalDateTime startTime, LocalDateTime endTime) {
+        this(title, description, category, null, startingPrice, reservePrice, minimumIncrement, startTime, endTime);
+    }
+
+    public CreateAuctionRequest(String title, String description, String category, String imageUrl, BigDecimal startingPrice,
+                                BigDecimal reservePrice, BigDecimal minimumIncrement, LocalDateTime startTime, LocalDateTime endTime) {
         this.title = title;
         this.description = description;
         this.category = category;
+        this.imageUrl = imageUrl;
         this.startingPrice = startingPrice;
         this.reservePrice = reservePrice;
         this.minimumIncrement = minimumIncrement;
         this.minBidIncrement = minimumIncrement;
         this.startTime = startTime;
         this.endTime = endTime;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
+
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
     }
 
     public static CreateAuctionRequestBuilder builder() {
@@ -132,6 +148,7 @@ public class CreateAuctionRequest {
         private String title;
         private String description;
         private String category = "GENERAL";
+        private String imageUrl;
         private BigDecimal startingPrice;
         private BigDecimal reservePrice;
         private BigDecimal minimumIncrement;
@@ -153,6 +170,11 @@ public class CreateAuctionRequest {
 
         public CreateAuctionRequestBuilder category(String category) {
             this.category = category;
+            return this;
+        }
+
+        public CreateAuctionRequestBuilder imageUrl(String imageUrl) {
+            this.imageUrl = imageUrl;
             return this;
         }
 
@@ -187,7 +209,7 @@ public class CreateAuctionRequest {
         }
 
         public CreateAuctionRequest build() {
-            return new CreateAuctionRequest(title, description, category, startingPrice, reservePrice, minimumIncrement, startTime, endTime);
+            return new CreateAuctionRequest(title, description, category, imageUrl, startingPrice, reservePrice, minimumIncrement, startTime, endTime);
         }
     }
 }

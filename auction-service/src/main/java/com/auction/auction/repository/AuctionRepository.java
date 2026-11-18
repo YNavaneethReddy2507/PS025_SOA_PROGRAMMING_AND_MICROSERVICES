@@ -21,6 +21,8 @@ public interface AuctionRepository extends JpaRepository<Auction, Long> {
 
     List<Auction> findBySellerId(Long sellerId);
 
+    List<Auction> findByWinnerId(Long winnerId);
+
     @Query("SELECT a FROM Auction a WHERE a.status = :status AND a.endTime <= :cutoff")
     List<Auction> findExpiredAuctions(
             @Param("status") AuctionStatus status,

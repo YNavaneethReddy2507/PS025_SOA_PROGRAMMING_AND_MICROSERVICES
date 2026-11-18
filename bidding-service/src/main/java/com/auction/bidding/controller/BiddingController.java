@@ -53,6 +53,12 @@ public class BiddingController {
         return ResponseEntity.ok(bids);
     }
 
+    @GetMapping({"/api/bids/bidder/{bidderId}", "/api/v1/bids/bidder/{bidderId}"})
+    public ResponseEntity<List<BidResponse>> getBidsByBidder(@PathVariable("bidderId") Long bidderId) {
+        List<BidResponse> bids = biddingService.getBidsByBidder(bidderId);
+        return ResponseEntity.ok(bids);
+    }
+
     @GetMapping({"/api/auctions/{auctionId}/highest", "/api/bids/auction/{auctionId}/highest", "/api/v1/bids/auction/{auctionId}/highest"})
     public ResponseEntity<BidResponse> getHighestBid(@PathVariable("auctionId") Long auctionId) {
         BidResponse response = biddingService.getHighestBid(auctionId);

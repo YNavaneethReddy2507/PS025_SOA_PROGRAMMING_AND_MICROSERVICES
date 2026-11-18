@@ -10,6 +10,7 @@ public interface BiddingService {
     BidResponse placeBid(PlaceBidRequest request, Long bidderId);
     BidResponse getBidById(Long id);
     List<BidResponse> getBidsByAuction(Long auctionId);
+    List<BidResponse> getBidsByBidder(Long bidderId);
     ClearanceResultDto calculateClearance(Long auctionId);
     BidResponse getHighestBid(Long auctionId);
 }

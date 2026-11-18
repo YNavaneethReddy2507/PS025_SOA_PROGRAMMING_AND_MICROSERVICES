@@ -410,7 +410,7 @@ public class BiddingConcurrencyTest {
     @DisplayName("Concurrency: Simultaneous bid placement and auction close - no post-close bids accepted")
     void testSimultaneousBidAndAuctionClose() throws InterruptedException {
         Long auctionId = 7L;
-        AuctionDto activeAuction = createMockAuctionDto(auctionId, new BigDecimal("100.00"), new BigDecimal("10.00"), new BigDecimal("150.00"));
+        AuctionDto activeAuction = createMockAuctionDto(auctionId, new BigDecimal("100.00"), new BigDecimal("10.00"), new BigDecimal("120.00"));
         when(auctionClient.getAuctionById(auctionId)).thenReturn(activeAuction);
 
         // Pre-place a valid qualifying bid

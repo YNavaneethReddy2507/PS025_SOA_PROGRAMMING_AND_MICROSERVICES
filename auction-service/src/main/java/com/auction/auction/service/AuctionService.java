@@ -10,6 +10,7 @@ public interface AuctionService {
     AuctionResponse getAuctionById(Long id);
     List<AuctionResponse> getAuctions(AuctionStatus status, String category);
     List<AuctionResponse> getAuctionsBySeller(Long sellerId);
+    List<AuctionResponse> getAuctionsByWinner(Long winnerId);
     AuctionResponse updateAuction(Long id, UpdateAuctionRequest request, Long userId, String userRole);
     void deleteAuction(Long id, Long userId, String userRole);
 

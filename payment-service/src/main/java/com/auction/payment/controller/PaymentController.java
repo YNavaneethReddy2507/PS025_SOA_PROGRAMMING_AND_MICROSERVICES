@@ -13,6 +13,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping({"/api/payments", "/api/v1/payments"})
 public class PaymentController {
@@ -94,7 +96,7 @@ public class PaymentController {
         return ResponseEntity.ok(response);
     }
 
-    @GetMapping("/wallet/{userId}")
+    @GetMapping("/wallet/{userId:[0-9]+}")
     public ResponseEntity<WalletResponse> getWalletByUserId(
             @PathVariable("userId") Long userId,
             @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
@@ -116,6 +118,21 @@ public class PaymentController {
     @GetMapping("/transactions/{transactionId}")
     public ResponseEntity<TransactionResponse> getTransaction(@PathVariable("transactionId") String transactionId) {
         TransactionResponse response = paymentService.getTransactionById(transactionId);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/transactions/user/{userId}")
+    public ResponseEntity<List<TransactionResponse>> getTransactionsByUserId(
+            @PathVariable("userId") Long userId,
+            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
+            @RequestHeader(value = "X-User-Role", required = false) String headerRole,
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        Long callerUserId = resolveUserIdOptional(headerUserId, authHeader);
+        String callerRole = resolveUserRole(headerRole, authHeader);
+        if (callerUserId != null && !callerUserId.equals(userId) && !"ROLE_ADMIN".equalsIgnoreCase(callerRole) && !"ADMIN".equalsIgnoreCase(callerRole)) {
+            throw new AccessDeniedException("You are not authorized to view transactions for user ID: " + userId);
+        }
+        List<TransactionResponse> response = paymentService.getTransactionsByUserId(userId);
         return ResponseEntity.ok(response);
     }
 

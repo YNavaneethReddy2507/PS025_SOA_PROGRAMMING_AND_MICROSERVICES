@@ -61,6 +61,12 @@ public class AuctionController {
         return ResponseEntity.ok(responses);
     }
 
+    @GetMapping("/winner/{winnerId}")
+    public ResponseEntity<List<AuctionResponse>> getAuctionsByWinner(@PathVariable("winnerId") Long winnerId) {
+        List<AuctionResponse> responses = auctionService.getAuctionsByWinner(winnerId);
+        return ResponseEntity.ok(responses);
+    }
+
     @PutMapping("/{id}")
     public ResponseEntity<AuctionResponse> updateAuction(
             @PathVariable("id") Long id,

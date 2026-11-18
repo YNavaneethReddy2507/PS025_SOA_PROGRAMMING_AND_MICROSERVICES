@@ -52,6 +52,9 @@ public class Auction {
     @Column(name = "winner_id")
     private Long winnerId;
 
+    @Column(name = "image_url", length = 512)
+    private String imageUrl;
+
     @Version
     private Long version;
 
@@ -71,10 +74,20 @@ public class Auction {
                    LocalDateTime startTime, LocalDateTime endTime, AuctionStatus status,
                    Long sellerId, Long winnerId, Long version,
                    LocalDateTime createdAt, LocalDateTime updatedAt) {
+        this(id, title, description, category, null, startingPrice, currentPrice, minimumIncrement, reservePrice,
+                startTime, endTime, status, sellerId, winnerId, version, createdAt, updatedAt);
+    }
+
+    public Auction(Long id, String title, String description, String category, String imageUrl, BigDecimal startingPrice,
+                   BigDecimal currentPrice, BigDecimal minimumIncrement, BigDecimal reservePrice,
+                   LocalDateTime startTime, LocalDateTime endTime, AuctionStatus status,
+                   Long sellerId, Long winnerId, Long version,
+                   LocalDateTime createdAt, LocalDateTime updatedAt) {
         this.id = id;
         this.title = title;
         this.description = description;
         this.category = category;
+        this.imageUrl = imageUrl;
         this.startingPrice = startingPrice;
         this.currentPrice = currentPrice;
         this.minimumIncrement = minimumIncrement;
@@ -123,6 +136,14 @@ public class Auction {
 
     public void setCategory(String category) {
         this.category = category;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
+
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
     }
 
     public BigDecimal getStartingPrice() {
@@ -251,6 +272,7 @@ public class Auction {
         private String title;
         private String description;
         private String category = "GENERAL";
+        private String imageUrl;
         private BigDecimal startingPrice;
         private BigDecimal currentPrice;
         private BigDecimal minimumIncrement;
@@ -284,6 +306,11 @@ public class Auction {
 
         public AuctionBuilder category(String category) {
             this.category = category;
+            return this;
+        }
+
+        public AuctionBuilder imageUrl(String imageUrl) {
+            this.imageUrl = imageUrl;
             return this;
         }
 
@@ -365,7 +392,7 @@ public class Auction {
         public Auction build() {
             BigDecimal initialCurrentPrice = this.currentPrice != null ? this.currentPrice : this.startingPrice;
             BigDecimal initialReserve = this.reservePrice != null ? this.reservePrice : this.startingPrice;
-            return new Auction(id, title, description, category, startingPrice, initialCurrentPrice,
+            return new Auction(id, title, description, category, imageUrl, startingPrice, initialCurrentPrice,
                     minimumIncrement, initialReserve, startTime, endTime, status, sellerId, winnerId, version, createdAt, updatedAt);
         }
     }

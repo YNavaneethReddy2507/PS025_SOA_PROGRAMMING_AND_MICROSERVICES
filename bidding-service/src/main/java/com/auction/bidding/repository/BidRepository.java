@@ -20,6 +20,8 @@ public interface BidRepository extends JpaRepository<Bid, Long> {
     @Query("SELECT b FROM Bid b WHERE b.auctionId = :auctionId ORDER BY b.acceptedAt DESC")
     List<Bid> findByAuctionIdOrderByAcceptedAtDesc(@Param("auctionId") Long auctionId);
 
+    List<Bid> findByBidderIdOrderByAcceptedAtDesc(Long bidderId);
+
     @Query("SELECT b FROM Bid b WHERE b.auctionId = :auctionId AND b.status = :status ORDER BY b.amount DESC, b.acceptedAt ASC, b.id ASC")
     List<Bid> findByAuctionIdAndStatus(@Param("auctionId") Long auctionId, @Param("status") BidStatus status);
 

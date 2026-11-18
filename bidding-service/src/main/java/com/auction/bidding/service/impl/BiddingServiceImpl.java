@@ -183,6 +183,15 @@ public class BiddingServiceImpl implements BiddingService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<BidResponse> getBidsByBidder(Long bidderId) {
+        return bidRepository.findByBidderIdOrderByAcceptedAtDesc(bidderId)
+                .stream()
+                .map(b -> mapToResponse(b, "User bid record", b.getStatus() == BidStatus.ACCEPTED))
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public BidResponse getHighestBid(Long auctionId) {
         Bid highestBid = bidRepository.findHighestAcceptedBid(auctionId)
                 .orElseThrow(() -> new ResourceNotFoundException("No accepted bids found for auction: " + auctionId));

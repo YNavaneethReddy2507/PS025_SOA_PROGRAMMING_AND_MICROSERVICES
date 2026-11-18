@@ -11,6 +11,7 @@ public class AuctionResponse {
     private String title;
     private String description;
     private String category;
+    private String imageUrl;
     private BigDecimal startingPrice;
     private BigDecimal currentPrice;
     private BigDecimal minimumIncrement;
@@ -32,10 +33,20 @@ public class AuctionResponse {
                            LocalDateTime startTime, LocalDateTime endTime, AuctionStatus status,
                            Long sellerId, Long winnerId, Long version,
                            LocalDateTime createdAt, LocalDateTime updatedAt) {
+        this(id, title, description, category, null, startingPrice, currentPrice, minimumIncrement, reservePrice,
+                startTime, endTime, status, sellerId, winnerId, version, createdAt, updatedAt);
+    }
+
+    public AuctionResponse(Long id, String title, String description, String category, String imageUrl, BigDecimal startingPrice,
+                           BigDecimal currentPrice, BigDecimal minimumIncrement, BigDecimal reservePrice,
+                           LocalDateTime startTime, LocalDateTime endTime, AuctionStatus status,
+                           Long sellerId, Long winnerId, Long version,
+                           LocalDateTime createdAt, LocalDateTime updatedAt) {
         this.id = id;
         this.title = title;
         this.description = description;
         this.category = category;
+        this.imageUrl = imageUrl;
         this.startingPrice = startingPrice;
         this.currentPrice = currentPrice;
         this.minimumIncrement = minimumIncrement;
@@ -48,6 +59,14 @@ public class AuctionResponse {
         this.version = version;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
+
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
     }
 
     public static AuctionResponseBuilder builder() {
@@ -212,6 +231,7 @@ public class AuctionResponse {
         private String title;
         private String description;
         private String category = "GENERAL";
+        private String imageUrl;
         private BigDecimal startingPrice;
         private BigDecimal currentPrice;
         private BigDecimal minimumIncrement;
@@ -245,6 +265,11 @@ public class AuctionResponse {
 
         public AuctionResponseBuilder category(String category) {
             this.category = category;
+            return this;
+        }
+
+        public AuctionResponseBuilder imageUrl(String imageUrl) {
+            this.imageUrl = imageUrl;
             return this;
         }
 
@@ -326,7 +351,7 @@ public class AuctionResponse {
         public AuctionResponse build() {
             BigDecimal actualCurrentPrice = this.currentPrice != null ? this.currentPrice : this.startingPrice;
             BigDecimal actualReservePrice = this.reservePrice != null ? this.reservePrice : this.startingPrice;
-            return new AuctionResponse(id, title, description, category, startingPrice, actualCurrentPrice,
+            return new AuctionResponse(id, title, description, category, imageUrl, startingPrice, actualCurrentPrice,
                     minimumIncrement, actualReservePrice, startTime, endTime, status, sellerId, winnerId, version, createdAt, updatedAt);
         }
     }

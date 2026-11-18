@@ -16,6 +16,8 @@ public class UpdateAuctionRequest {
     @Size(max = 64, message = "Category must not exceed 64 characters")
     private String category;
 
+    private String imageUrl;
+
     @DecimalMin(value = "0.01", message = "Starting price must be greater than 0")
     private BigDecimal startingPrice;
 
@@ -34,14 +36,28 @@ public class UpdateAuctionRequest {
 
     public UpdateAuctionRequest(String title, String description, String category, BigDecimal startingPrice,
                                 BigDecimal reservePrice, BigDecimal minimumIncrement, LocalDateTime endTime) {
+        this(title, description, category, null, startingPrice, reservePrice, minimumIncrement, endTime);
+    }
+
+    public UpdateAuctionRequest(String title, String description, String category, String imageUrl, BigDecimal startingPrice,
+                                BigDecimal reservePrice, BigDecimal minimumIncrement, LocalDateTime endTime) {
         this.title = title;
         this.description = description;
         this.category = category;
+        this.imageUrl = imageUrl;
         this.startingPrice = startingPrice;
         this.reservePrice = reservePrice;
         this.minimumIncrement = minimumIncrement;
         this.minBidIncrement = minimumIncrement;
         this.endTime = endTime;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
+
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
     }
 
     public static UpdateAuctionRequestBuilder builder() {
@@ -119,6 +135,7 @@ public class UpdateAuctionRequest {
         private String title;
         private String description;
         private String category;
+        private String imageUrl;
         private BigDecimal startingPrice;
         private BigDecimal reservePrice;
         private BigDecimal minimumIncrement;
@@ -139,6 +156,11 @@ public class UpdateAuctionRequest {
 
         public UpdateAuctionRequestBuilder category(String category) {
             this.category = category;
+            return this;
+        }
+
+        public UpdateAuctionRequestBuilder imageUrl(String imageUrl) {
+            this.imageUrl = imageUrl;
             return this;
         }
 
@@ -168,7 +190,7 @@ public class UpdateAuctionRequest {
         }
 
         public UpdateAuctionRequest build() {
-            return new UpdateAuctionRequest(title, description, category, startingPrice, reservePrice, minimumIncrement, endTime);
+            return new UpdateAuctionRequest(title, description, category, imageUrl, startingPrice, reservePrice, minimumIncrement, endTime);
         }
     }
 }
