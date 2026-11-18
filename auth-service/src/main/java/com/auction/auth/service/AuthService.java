@@ -7,4 +7,5 @@ public interface AuthService {
     AuthResponse login(LoginRequest request);
     ValidateTokenResponse validateToken(String token);
     UserResponse getUserById(Long userId);
+    UserResponse updateUserRole(Long userId, com.auction.auth.entity.Role role);
 }

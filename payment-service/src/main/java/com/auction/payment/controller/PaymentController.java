@@ -76,6 +76,16 @@ public class PaymentController {
         return ResponseEntity.ok(response);
     }
 
+    @PostMapping({"/wallet/init", "/wallet/initialize"})
+    public ResponseEntity<WalletResponse> initializeWallet(
+            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        Long userId = resolveUserIdStrict(headerUserId, authHeader);
+        log.info("Processing wallet initialization for user ID: {}", userId);
+        WalletResponse response = paymentService.initializeWallet(userId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
     @PostMapping("/wallet/deposit")
     public ResponseEntity<WalletResponse> deposit(
             @Valid @RequestBody WalletDepositRequest request,
@@ -118,6 +128,15 @@ public class PaymentController {
     @GetMapping("/transactions/{transactionId}")
     public ResponseEntity<TransactionResponse> getTransaction(@PathVariable("transactionId") String transactionId) {
         TransactionResponse response = paymentService.getTransactionById(transactionId);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping({"/transactions/me", "/transactions/my"})
+    public ResponseEntity<List<TransactionResponse>> getMyTransactions(
+            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        Long userId = resolveUserIdStrict(headerUserId, authHeader);
+        List<TransactionResponse> response = paymentService.getTransactionsByUserId(userId);
         return ResponseEntity.ok(response);
     }
 

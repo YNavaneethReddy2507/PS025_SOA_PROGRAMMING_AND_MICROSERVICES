@@ -1,5 +1,6 @@
 package com.auction.auction.controller;
 
+import com.auction.auction.client.BiddingClient;
 import com.auction.auction.dto.*;
 import com.auction.auction.entity.AuctionStatus;
 import com.auction.auction.exception.UnauthorizedActionException;
@@ -9,12 +10,14 @@ import io.jsonwebtoken.Claims;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping({"/api/auctions", "/api/v1/auctions"})
@@ -24,10 +27,17 @@ public class AuctionController {
 
     private final AuctionService auctionService;
     private final JwtUtil jwtUtil;
+    private final BiddingClient biddingClient;
 
-    public AuctionController(AuctionService auctionService, JwtUtil jwtUtil) {
+    @Autowired
+    public AuctionController(AuctionService auctionService, JwtUtil jwtUtil, @Autowired(required = false) BiddingClient biddingClient) {
         this.auctionService = auctionService;
         this.jwtUtil = jwtUtil;
+        this.biddingClient = biddingClient;
+    }
+
+    public AuctionController(AuctionService auctionService, JwtUtil jwtUtil) {
+        this(auctionService, jwtUtil, null);
     }
 
     @PostMapping
@@ -152,6 +162,22 @@ public class AuctionController {
     public ResponseEntity<ClearanceResultDto> closeAndClearAuction(@PathVariable("id") Long id) {
         ClearanceResultDto response = auctionService.closeAndClearAuction(id);
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/{id}/bids")
+    public ResponseEntity<List<Map<String, Object>>> getAuctionBids(@PathVariable("id") Long id) {
+        if (biddingClient != null) {
+            return ResponseEntity.ok(biddingClient.getBidsByAuction(id));
+        }
+        return ResponseEntity.ok(List.of());
+    }
+
+    @GetMapping("/{id}/highest")
+    public ResponseEntity<Map<String, Object>> getHighestBid(@PathVariable("id") Long id) {
+        if (biddingClient != null) {
+            return ResponseEntity.ok(biddingClient.getHighestBid(id));
+        }
+        return ResponseEntity.notFound().build();
     }
 
     private Long extractUserId(Long headerUserId, String authHeader) {

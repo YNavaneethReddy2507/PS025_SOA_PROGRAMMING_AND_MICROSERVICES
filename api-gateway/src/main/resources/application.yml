@@ -15,6 +15,14 @@ spring:
           uri: lb://auth-service
           predicates:
             - Path=/api/auth/**, /api/v1/auth/**, /api/users/**, /api/v1/users/**
+          filters:
+            - name: AuthenticationFilter
+        - id: bidding-subresources
+          uri: lb://bidding-service
+          predicates:
+            - Path=/api/auctions/*/bids, /api/v1/auctions/*/bids, /api/auctions/*/highest, /api/v1/auctions/*/highest
+          filters:
+            - name: AuthenticationFilter
         - id: auction-service
           uri: lb://auction-service
           predicates:
@@ -30,7 +38,7 @@ spring:
         - id: payment-service
           uri: lb://payment-service
           predicates:
-            - Path=/api/payments/**, /api/v1/payments/**
+            - Path=/api/payments/**, /api/v1/payments/**, /api/transactions/**, /api/v1/transactions/**
           filters:
             - name: AuthenticationFilter
       globalcors:

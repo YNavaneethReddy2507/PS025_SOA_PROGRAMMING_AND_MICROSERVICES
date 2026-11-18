@@ -5,6 +5,7 @@ import com.auction.payment.dto.*;
 import java.util.List;
 
 public interface PaymentService {
+    WalletResponse initializeWallet(Long userId);
     WalletResponse deposit(Long userId, WalletDepositRequest request);
     WalletResponse getWalletByUserId(Long userId);
     PaymentSettlementResponse settleAuctionPayment(PaymentSettlementRequest request);

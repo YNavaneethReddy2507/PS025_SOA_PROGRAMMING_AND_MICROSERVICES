@@ -127,6 +127,20 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     @Override
+    @Transactional
+    public WalletResponse initializeWallet(Long userId) {
+        log.info("Initializing wallet for user ID: {}", userId);
+        Wallet wallet = walletRepository.findByUserId(userId).orElseGet(() ->
+                walletRepository.save(Wallet.builder()
+                        .userId(userId)
+                        .balance(BigDecimal.ZERO)
+                        .lockedBalance(BigDecimal.ZERO)
+                        .build())
+        );
+        return mapToWalletResponse(wallet);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public WalletResponse getWalletByUserId(Long userId) {
         Wallet wallet = walletRepository.findByUserId(userId).orElseGet(() ->
