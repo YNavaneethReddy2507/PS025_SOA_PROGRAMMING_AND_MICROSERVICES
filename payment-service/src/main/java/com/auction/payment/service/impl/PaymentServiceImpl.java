@@ -2,6 +2,9 @@ package com.auction.payment.service.impl;
 
 import com.auction.payment.client.AuctionClient;
 import com.auction.payment.dto.*;
+import com.auction.payment.entity.AppliedCoupon;
+import com.auction.payment.entity.Coupon;
+import com.auction.payment.entity.DiscountType;
 import com.auction.payment.entity.Payment;
 import com.auction.payment.entity.PaymentStatus;
 import com.auction.payment.entity.PaymentTransaction;
@@ -11,6 +14,8 @@ import com.auction.payment.exception.*;
 import com.auction.payment.processor.PaymentProcessingRequest;
 import com.auction.payment.processor.PaymentProcessingResult;
 import com.auction.payment.processor.PaymentProcessor;
+import com.auction.payment.repository.AppliedCouponRepository;
+import com.auction.payment.repository.CouponRepository;
 import com.auction.payment.repository.PaymentRepository;
 import com.auction.payment.repository.PaymentTransactionRepository;
 import com.auction.payment.repository.WalletRepository;
@@ -48,6 +53,8 @@ public class PaymentServiceImpl implements PaymentService {
     private final AuctionClient auctionClient;
     private final PaymentProcessor paymentProcessor;
     private final TransactionTemplate transactionTemplate;
+    private final CouponRepository couponRepository;
+    private final AppliedCouponRepository appliedCouponRepository;
 
     private final ConcurrentHashMap<Long, ReentrantLock> auctionLocks = new ConcurrentHashMap<>();
 
@@ -61,14 +68,17 @@ public class PaymentServiceImpl implements PaymentService {
             @Autowired(required = false) PaymentRepository paymentRepository,
             @Autowired(required = false) AuctionClient auctionClient,
             @Autowired(required = false) PaymentProcessor paymentProcessor,
-            @Autowired(required = false) PlatformTransactionManager transactionManager
-    ) {
+            @Autowired(required = false) PlatformTransactionManager transactionManager,
+            @Autowired(required = false) CouponRepository couponRepository,
+            @Autowired(required = false) AppliedCouponRepository appliedCouponRepository) {
         this.walletRepository = walletRepository;
         this.transactionRepository = transactionRepository;
         this.paymentRepository = paymentRepository;
         this.auctionClient = auctionClient;
         this.paymentProcessor = paymentProcessor;
         this.transactionTemplate = transactionManager != null ? new TransactionTemplate(transactionManager) : null;
+        this.couponRepository = couponRepository;
+        this.appliedCouponRepository = appliedCouponRepository;
     }
 
     public PaymentServiceImpl(
@@ -76,13 +86,24 @@ public class PaymentServiceImpl implements PaymentService {
             PaymentTransactionRepository transactionRepository,
             PaymentRepository paymentRepository,
             AuctionClient auctionClient,
-            PaymentProcessor paymentProcessor
-    ) {
-        this(walletRepository, transactionRepository, paymentRepository, auctionClient, paymentProcessor, null);
+            PaymentProcessor paymentProcessor,
+            PlatformTransactionManager transactionManager) {
+        this(walletRepository, transactionRepository, paymentRepository, auctionClient, paymentProcessor,
+                transactionManager, null, null);
+    }
+
+    public PaymentServiceImpl(
+            WalletRepository walletRepository,
+            PaymentTransactionRepository transactionRepository,
+            PaymentRepository paymentRepository,
+            AuctionClient auctionClient,
+            PaymentProcessor paymentProcessor) {
+        this(walletRepository, transactionRepository, paymentRepository, auctionClient, paymentProcessor, null, null,
+                null);
     }
 
     public PaymentServiceImpl(WalletRepository walletRepository, PaymentTransactionRepository transactionRepository) {
-        this(walletRepository, transactionRepository, null, null, null, null);
+        this(walletRepository, transactionRepository, null, null, null, null, null, null);
     }
 
     private <T> T executeInTransaction(Supplier<T> action) {
@@ -98,13 +119,11 @@ public class PaymentServiceImpl implements PaymentService {
     public WalletResponse deposit(Long userId, WalletDepositRequest request) {
         log.info("Processing wallet deposit of {} for user ID {}", request.getAmount(), userId);
 
-        Wallet wallet = walletRepository.findByUserId(userId).orElseGet(() ->
-                Wallet.builder()
-                        .userId(userId)
-                        .balance(BigDecimal.ZERO)
-                        .lockedBalance(BigDecimal.ZERO)
-                        .build()
-        );
+        Wallet wallet = walletRepository.findByUserId(userId).orElseGet(() -> Wallet.builder()
+                .userId(userId)
+                .balance(BigDecimal.ZERO)
+                .lockedBalance(BigDecimal.ZERO)
+                .build());
 
         wallet.setBalance(wallet.getBalance().add(request.getAmount()));
         Wallet savedWallet = walletRepository.save(wallet);
@@ -130,26 +149,22 @@ public class PaymentServiceImpl implements PaymentService {
     @Transactional
     public WalletResponse initializeWallet(Long userId) {
         log.info("Initializing wallet for user ID: {}", userId);
-        Wallet wallet = walletRepository.findByUserId(userId).orElseGet(() ->
-                walletRepository.save(Wallet.builder()
-                        .userId(userId)
-                        .balance(BigDecimal.ZERO)
-                        .lockedBalance(BigDecimal.ZERO)
-                        .build())
-        );
+        Wallet wallet = walletRepository.findByUserId(userId).orElseGet(() -> walletRepository.save(Wallet.builder()
+                .userId(userId)
+                .balance(BigDecimal.ZERO)
+                .lockedBalance(BigDecimal.ZERO)
+                .build()));
         return mapToWalletResponse(wallet);
     }
 
     @Override
     @Transactional(readOnly = true)
     public WalletResponse getWalletByUserId(Long userId) {
-        Wallet wallet = walletRepository.findByUserId(userId).orElseGet(() ->
-                Wallet.builder()
-                        .userId(userId)
-                        .balance(BigDecimal.ZERO)
-                        .lockedBalance(BigDecimal.ZERO)
-                        .build()
-        );
+        Wallet wallet = walletRepository.findByUserId(userId).orElseGet(() -> Wallet.builder()
+                .userId(userId)
+                .balance(BigDecimal.ZERO)
+                .lockedBalance(BigDecimal.ZERO)
+                .build());
         return mapToWalletResponse(wallet);
     }
 
@@ -167,45 +182,68 @@ public class PaymentServiceImpl implements PaymentService {
         // 1. Idempotency check: Check if auction was already settled
         Optional<PaymentTransaction> existingTx = transactionRepository.findByAuctionId(auctionId);
         if (existingTx.isPresent() && existingTx.get().getStatus() == PaymentStatus.COMPLETED) {
-            log.info("Auction {} was already settled under transaction {}", auctionId, existingTx.get().getTransactionId());
+            log.info("Auction {} was already settled under transaction {}", auctionId,
+                    existingTx.get().getTransactionId());
             PaymentTransaction tx = existingTx.get();
             return mapToSettlementResponse(tx);
         }
 
         // 2. Fetch or initialize buyer wallet
-        Wallet buyerWallet = walletRepository.findByUserId(buyerId).orElseGet(() ->
-                Wallet.builder()
-                        .userId(buyerId)
-                        .balance(new BigDecimal("100000.00")) // Auto-fund sandbox wallet for seamless demo/testing
-                        .lockedBalance(BigDecimal.ZERO)
-                        .build()
-        );
+        Wallet buyerWallet = walletRepository.findByUserId(buyerId).orElseGet(() -> Wallet.builder()
+                .userId(buyerId)
+                .balance(new BigDecimal("100000.00"))
+                .lockedBalance(BigDecimal.ZERO)
+                .build());
 
-        if (buyerWallet.getBalance().compareTo(amount) < 0) {
+        // Check if winning buyer applied an active coupon to this auction
+        BigDecimal payableAmount = amount;
+        String remarkNote = String.format("Clearance settlement for auction #%d", auctionId);
+        Coupon usedCoupon = null;
+        if (appliedCouponRepository != null && couponRepository != null) {
+            Optional<AppliedCoupon> appliedOpt = appliedCouponRepository.findByAuctionIdAndBuyerId(auctionId, buyerId);
+            if (appliedOpt.isPresent()) {
+                String code = appliedOpt.get().getCouponCode();
+                Optional<Coupon> couponOpt = couponRepository.findByCodeIgnoreCase(code);
+                if (couponOpt.isPresent() && isCouponValidForAmount(couponOpt.get(), amount)) {
+                    usedCoupon = couponOpt.get();
+                    BigDecimal discount = computeCouponDiscount(usedCoupon, amount);
+                    payableAmount = amount.subtract(discount).max(BigDecimal.ZERO);
+                    remarkNote = String.format(
+                            "Clearance settlement for auction #%d (Coupon %s applied: -₹%.2f off ₹%.2f)",
+                            auctionId, usedCoupon.getCode(), discount, amount);
+                }
+            }
+        }
+
+        if (buyerWallet.getBalance().compareTo(payableAmount) < 0) {
             log.warn("Settlement failed: Buyer {} has insufficient balance (balance={}, required={})",
-                    buyerId, buyerWallet.getBalance(), amount);
+                    buyerId, buyerWallet.getBalance(), payableAmount);
             throw new InsufficientBalanceException("Buyer has insufficient funds for settlement");
         }
 
         // 3. Fetch or initialize seller wallet
-        Wallet sellerWallet = walletRepository.findByUserId(sellerId).orElseGet(() ->
-                Wallet.builder()
-                        .userId(sellerId)
-                        .balance(BigDecimal.ZERO)
-                        .lockedBalance(BigDecimal.ZERO)
-                        .build()
-        );
+        Wallet sellerWallet = walletRepository.findByUserId(sellerId).orElseGet(() -> Wallet.builder()
+                .userId(sellerId)
+                .balance(BigDecimal.ZERO)
+                .lockedBalance(BigDecimal.ZERO)
+                .build());
 
         // 4. Calculate fee and net payout
-        BigDecimal fee = amount.multiply(BigDecimal.valueOf(platformFeePercentage)).setScale(4, RoundingMode.HALF_UP);
-        BigDecimal netSellerPayout = amount.subtract(fee);
+        BigDecimal fee = payableAmount.multiply(BigDecimal.valueOf(platformFeePercentage)).setScale(4,
+                RoundingMode.HALF_UP);
+        BigDecimal netSellerPayout = payableAmount.subtract(fee);
 
         // 5. Transfer funds
-        buyerWallet.setBalance(buyerWallet.getBalance().subtract(amount));
+        buyerWallet.setBalance(buyerWallet.getBalance().subtract(payableAmount));
         sellerWallet.setBalance(sellerWallet.getBalance().add(netSellerPayout));
 
         walletRepository.save(buyerWallet);
         walletRepository.save(sellerWallet);
+
+        if (usedCoupon != null) {
+            usedCoupon.setUsedCount((usedCoupon.getUsedCount() != null ? usedCoupon.getUsedCount() : 0) + 1);
+            couponRepository.save(usedCoupon);
+        }
 
         // 6. Record completed settlement transaction
         String txId = "tx-" + UUID.randomUUID();
@@ -214,16 +252,17 @@ public class PaymentServiceImpl implements PaymentService {
                 .auctionId(auctionId)
                 .buyerId(buyerId)
                 .sellerId(sellerId)
-                .amount(amount)
+                .amount(payableAmount)
                 .platformFee(fee)
                 .netSellerPayout(netSellerPayout)
                 .status(PaymentStatus.COMPLETED)
                 .type(TransactionType.SETTLEMENT)
-                .remarks(String.format("Clearance settlement for auction #%d", auctionId))
+                .remarks(remarkNote)
                 .build();
 
         PaymentTransaction savedTx = transactionRepository.save(tx);
-        log.info("Payment settlement completed successfully for auction {}: txId={}", auctionId, txId);
+        log.info("Payment settlement completed successfully for auction {}: txId={}, payable={}",
+                auctionId, txId, payableAmount);
 
         return mapToSettlementResponse(savedTx);
     }
@@ -352,7 +391,8 @@ public class PaymentServiceImpl implements PaymentService {
                 }
 
                 // 4. Requirements 3, 4, 5: Idempotency & One successful payment per auction
-                Optional<Payment> existingSuccess = paymentRepository.findByAuctionIdAndStatus(auctionId, PaymentStatus.SUCCESS);
+                Optional<Payment> existingSuccess = paymentRepository.findByAuctionIdAndStatus(auctionId,
+                        PaymentStatus.SUCCESS);
                 if (existingSuccess.isPresent()) {
                     log.info("Auction {} was already successfully paid. Idempotent return of txRef: {}",
                             auctionId, existingSuccess.get().getTransactionReference());
@@ -388,11 +428,13 @@ public class PaymentServiceImpl implements PaymentService {
                 Payment saved = paymentRepository.save(payment);
 
                 if (!procResult.isSuccess()) {
-                    log.warn("Payment failed for auction {}: ref={}, reason={}", auctionId, procResult.getTransactionReference(), procResult.getMessage());
+                    log.warn("Payment failed for auction {}: ref={}, reason={}", auctionId,
+                            procResult.getTransactionReference(), procResult.getMessage());
                     return mapToPaymentResponse(saved, "Payment processing failed: " + procResult.getMessage());
                 }
 
-                log.info("Payment successfully processed for auction {}: ref={}", auctionId, saved.getTransactionReference());
+                log.info("Payment successfully processed for auction {}: ref={}", auctionId,
+                        saved.getTransactionReference());
                 return mapToPaymentResponse(saved, "Payment processed successfully");
             });
         } finally {
@@ -488,5 +530,208 @@ public class PaymentServiceImpl implements PaymentService {
                 .paidAt(p.getPaidAt())
                 .message(message)
                 .build();
+    }
+
+    // --- Coupon Management & Settlement Integration ---
+
+    @Override
+    @Transactional
+    public CouponResponse createCoupon(CreateCouponRequest request, String callerRole) {
+        if (!isAdmin(callerRole)) {
+            throw new AccessDeniedException("Administrator privileges required to create coupons");
+        }
+        String normalizedCode = request.getCode().trim().toUpperCase();
+        if (couponRepository.findByCodeIgnoreCase(normalizedCode).isPresent()) {
+            throw new InvalidPaymentException("Coupon code already exists: " + normalizedCode);
+        }
+        if (request.getDiscountType() == DiscountType.PERCENTAGE
+                && request.getDiscountValue().compareTo(new BigDecimal("100")) > 0) {
+            throw new InvalidPaymentException("Percentage discount cannot exceed 100%");
+        }
+
+        Coupon coupon = new Coupon();
+        coupon.setCode(normalizedCode);
+        coupon.setDescription(request.getDescription());
+        coupon.setDiscountType(request.getDiscountType());
+        coupon.setDiscountValue(request.getDiscountValue());
+        coupon.setMaxDiscountAmount(request.getMaxDiscountAmount());
+        coupon.setMinOrderAmount(request.getMinOrderAmount() != null ? request.getMinOrderAmount() : BigDecimal.ZERO);
+        coupon.setMaxUses(request.getMaxUses());
+        coupon.setUsedCount(0);
+        coupon.setActive(true);
+        coupon.setExpiresAt(request.getExpiresAt());
+
+        Coupon saved = couponRepository.save(coupon);
+        log.info("Admin created coupon code: {} ({} {})", saved.getCode(), saved.getDiscountType(),
+                saved.getDiscountValue());
+        return mapToCouponResponse(saved);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CouponResponse> getAllCoupons(boolean activeOnly) {
+        if (activeOnly) {
+            LocalDateTime now = LocalDateTime.now();
+            return couponRepository.findByActiveTrueOrderByCreatedAtDesc().stream()
+                    .filter(c -> c.getExpiresAt() == null || !c.getExpiresAt().isBefore(now))
+                    .filter(c -> c.getMaxUses() == null || c.getUsedCount() < c.getMaxUses())
+                    .map(this::mapToCouponResponse)
+                    .collect(Collectors.toList());
+        }
+        return couponRepository.findAllByOrderByCreatedAtDesc().stream()
+                .map(this::mapToCouponResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional
+    public CouponResponse toggleCouponStatus(Long id, Boolean active, String callerRole) {
+        if (!isAdmin(callerRole)) {
+            throw new AccessDeniedException("Administrator privileges required to manage coupons");
+        }
+        Coupon coupon = couponRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Coupon not found with ID: " + id));
+        coupon.setActive(active != null ? active : !coupon.isActive());
+        return mapToCouponResponse(couponRepository.save(coupon));
+    }
+
+    @Override
+    @Transactional
+    public void deleteCoupon(Long id, String callerRole) {
+        if (!isAdmin(callerRole)) {
+            throw new AccessDeniedException("Administrator privileges required to delete coupons");
+        }
+        Coupon coupon = couponRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Coupon not found with ID: " + id));
+        couponRepository.delete(coupon);
+    }
+
+    @Override
+    @Transactional
+    public CouponApplicationResponse applyCouponToAuction(Long auctionId, Long buyerId, String code,
+            BigDecimal baseAmount) {
+        if (buyerId == null) {
+            throw new UnauthorizedException("Sign in to apply a coupon");
+        }
+        String normalizedCode = code.trim().toUpperCase();
+        Coupon coupon = couponRepository.findByCodeIgnoreCase(normalizedCode)
+                .orElseThrow(() -> new InvalidPaymentException("Invalid coupon code: " + normalizedCode));
+
+        BigDecimal evalAmount = baseAmount != null && baseAmount.compareTo(BigDecimal.ZERO) > 0
+                ? baseAmount
+                : BigDecimal.ZERO;
+        validateCouponOrThrow(coupon, evalAmount);
+
+        if (auctionId != null) {
+            AppliedCoupon applied = appliedCouponRepository.findByAuctionIdAndBuyerId(auctionId, buyerId)
+                    .orElseGet(() -> new AppliedCoupon(auctionId, buyerId, coupon.getCode()));
+            applied.setCouponCode(coupon.getCode());
+            appliedCouponRepository.save(applied);
+        }
+
+        return buildApplicationResponse(coupon, evalAmount, "Coupon " + coupon.getCode() + " applied successfully");
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CouponApplicationResponse getAppliedCoupon(Long auctionId, Long buyerId, BigDecimal baseAmount) {
+        if (auctionId == null || buyerId == null) {
+            return null;
+        }
+        Optional<AppliedCoupon> appliedOpt = appliedCouponRepository.findByAuctionIdAndBuyerId(auctionId, buyerId);
+        if (appliedOpt.isEmpty()) {
+            return null;
+        }
+        Optional<Coupon> couponOpt = couponRepository.findByCodeIgnoreCase(appliedOpt.get().getCouponCode());
+        if (couponOpt.isEmpty()) {
+            return null;
+        }
+        Coupon coupon = couponOpt.get();
+        BigDecimal evalAmount = baseAmount != null && baseAmount.compareTo(BigDecimal.ZERO) > 0
+                ? baseAmount
+                : BigDecimal.ZERO;
+        if (!isCouponValidForAmount(coupon, evalAmount)) {
+            return null;
+        }
+        return buildApplicationResponse(coupon, evalAmount, "Applied coupon " + coupon.getCode());
+    }
+
+    private void validateCouponOrThrow(Coupon coupon, BigDecimal amount) {
+        if (!coupon.isActive()) {
+            throw new InvalidPaymentException("Coupon " + coupon.getCode() + " is currently inactive");
+        }
+        if (coupon.getExpiresAt() != null && coupon.getExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new InvalidPaymentException("Coupon " + coupon.getCode() + " has expired");
+        }
+        if (coupon.getMaxUses() != null && coupon.getUsedCount() >= coupon.getMaxUses()) {
+            throw new InvalidPaymentException("Coupon " + coupon.getCode() + " has reached maximum usage limit");
+        }
+        if (amount.compareTo(BigDecimal.ZERO) > 0 && coupon.getMinOrderAmount() != null
+                && amount.compareTo(coupon.getMinOrderAmount()) < 0) {
+            throw new InvalidPaymentException(String.format(
+                    "Coupon %s requires a minimum bid amount of ₹%.2f", coupon.getCode(), coupon.getMinOrderAmount()));
+        }
+    }
+
+    private boolean isCouponValidForAmount(Coupon coupon, BigDecimal amount) {
+        if (!coupon.isActive())
+            return false;
+        if (coupon.getExpiresAt() != null && coupon.getExpiresAt().isBefore(LocalDateTime.now()))
+            return false;
+        if (coupon.getMaxUses() != null && coupon.getUsedCount() >= coupon.getMaxUses())
+            return false;
+        if (amount.compareTo(BigDecimal.ZERO) > 0 && coupon.getMinOrderAmount() != null
+                && amount.compareTo(coupon.getMinOrderAmount()) < 0)
+            return false;
+        return true;
+    }
+
+    private BigDecimal computeCouponDiscount(Coupon coupon, BigDecimal amount) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal discount;
+        if (coupon.getDiscountType() == DiscountType.PERCENTAGE) {
+            discount = amount.multiply(coupon.getDiscountValue())
+                    .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+            if (coupon.getMaxDiscountAmount() != null && coupon.getMaxDiscountAmount().compareTo(BigDecimal.ZERO) > 0) {
+                discount = discount.min(coupon.getMaxDiscountAmount());
+            }
+        } else {
+            discount = coupon.getDiscountValue();
+        }
+        return discount.min(amount).max(BigDecimal.ZERO);
+    }
+
+    private CouponApplicationResponse buildApplicationResponse(Coupon coupon, BigDecimal baseAmount, String msg) {
+        BigDecimal discount = computeCouponDiscount(coupon, baseAmount);
+        BigDecimal finalAmount = baseAmount.subtract(discount).max(BigDecimal.ZERO);
+        CouponApplicationResponse resp = new CouponApplicationResponse();
+        resp.setValid(true);
+        resp.setCode(coupon.getCode());
+        resp.setDiscountType(coupon.getDiscountType());
+        resp.setDiscountValue(coupon.getDiscountValue());
+        resp.setOriginalAmount(baseAmount);
+        resp.setDiscountAmount(discount);
+        resp.setFinalAmount(finalAmount);
+        resp.setMessage(msg);
+        return resp;
+    }
+
+    private CouponResponse mapToCouponResponse(Coupon c) {
+        CouponResponse r = new CouponResponse();
+        r.setId(c.getId());
+        r.setCode(c.getCode());
+        r.setDescription(c.getDescription());
+        r.setDiscountType(c.getDiscountType());
+        r.setDiscountValue(c.getDiscountValue());
+        r.setMaxDiscountAmount(c.getMaxDiscountAmount());
+        r.setMinOrderAmount(c.getMinOrderAmount());
+        r.setMaxUses(c.getMaxUses());
+        r.setUsedCount(c.getUsedCount());
+        r.setActive(c.isActive());
+        r.setExpiresAt(c.getExpiresAt());
+        r.setCreatedAt(c.getCreatedAt());
+        return r;
     }
 }

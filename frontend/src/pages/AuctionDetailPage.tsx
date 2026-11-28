@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import type { AuctionItem, BidRecord } from '../types';
-import { formatINR, formatBidDateTime } from '../utils/format';
+import type { AuctionItem, BidRecord, Coupon, CouponApplication } from '../types';
+import { formatINR, formatBidDateTime, formatCountdown } from '../utils/format';
 import { Client } from '@stomp/stompjs';
 import {
   ShieldCheck,
@@ -18,6 +18,10 @@ import {
   Maximize2,
   Expand,
   Minimize2,
+  Clock,
+  StopCircle,
+  PlusCircle,
+  Ticket,
 } from 'lucide-react';
 
 export const AuctionDetailPage: React.FC = () => {
@@ -33,9 +37,18 @@ export const AuctionDetailPage: React.FC = () => {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
 
-  // Layout controls
+  // Controls for layout & timer
   const [viewLayout, setViewLayout] = useState<'split' | 'theater'>('split');
   const [imageFit, setImageFit] = useState<'cover' | 'contain'>('cover');
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [actionLoading, setActionLoading] = useState<'stop' | 'extend' | null>(null);
+
+  // Coupon state
+  const [couponCode, setCouponCode] = useState('');
+  const [activeCoupons, setActiveCoupons] = useState<Coupon[]>([]);
+  const [appliedCoupon, setAppliedCoupon] = useState<CouponApplication | null>(null);
+  const [couponMsg, setCouponMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
 
   const normalizeBid = (b: any): BidRecord => ({
     ...b,
@@ -69,13 +82,54 @@ export const AuctionDetailPage: React.FC = () => {
     loadData();
   }, [id]);
 
+  // Live 1-second timer tick + auto-refresh shortly after expiration
   useEffect(() => {
-    if (user) {
-      refreshWallet();
-    }
-  }, [user]);
+    if (!auction || auction.status !== 'ACTIVE') return;
+    let refreshedAfterExpiry = false;
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNowMs(current);
+      const endMs = Date.parse(auction.endTime);
+      if (!refreshedAfterExpiry && !Number.isNaN(endMs) && current > endMs + 3500) {
+        refreshedAfterExpiry = true;
+        loadData();
+        if (user) refreshWallet();
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [auction?.id, auction?.status, auction?.endTime, user]);
 
-  // Native STOMP WebSocket connection (avoids SockJS deprecated unload violation)
+  // Fetch wallet, active coupons & applied coupon for logged-in buyer
+  useEffect(() => {
+    if (!user || !id) return;
+    refreshWallet();
+
+    api.get('/payments/coupons?activeOnly=true')
+      .then((res) => {
+        if (Array.isArray(res.data)) setActiveCoupons(res.data);
+      })
+      .catch(() => {});
+  }, [user, id]);
+
+  useEffect(() => {
+    if (!user || !id || !auction) return;
+    const refAmount = (auction.currentHighestBid && auction.currentHighestBid > 0)
+      ? auction.currentHighestBid
+      : (auction.currentPrice && auction.currentPrice > 0)
+        ? auction.currentPrice
+        : (auction.startingPrice ?? 0);
+
+    api.get(`/payments/coupons/applied/${id}?amount=${refAmount}`)
+      .then((res) => {
+        if (res.status === 200 && res.data?.valid) {
+          setAppliedCoupon(res.data);
+          setCouponCode(res.data.code);
+        }
+      })
+      .catch(() => {});
+  }, [user, id, auction?.currentPrice, auction?.currentHighestBid]);
+
+  // Native STOMP WebSocket connection
   useEffect(() => {
     if (!id) return;
 
@@ -122,12 +176,8 @@ export const AuctionDetailPage: React.FC = () => {
           }
         });
       },
-      onWebSocketClose: () => {
-        setWsConnected(false);
-      },
-      onDisconnect: () => {
-        setWsConnected(false);
-      },
+      onWebSocketClose: () => setWsConnected(false),
+      onDisconnect: () => setWsConnected(false),
     });
 
     stompClient.activate();
@@ -136,6 +186,84 @@ export const AuctionDetailPage: React.FC = () => {
       stompClient.deactivate();
     };
   }, [id]);
+
+  // Seller or Admin: Stop & Settle Auction Now
+  const handleStopAuction = async () => {
+    if (!id || !auction) return;
+    setActionLoading('stop');
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      const res = await api.post(`/auctions/${id}/close`);
+      setAuction(res.data);
+      setSuccessMsg("Auction stopped and settled! Highest bidder's purse has been debited and seller credited.");
+      await refreshWallet();
+      await loadData();
+    } catch (err: any) {
+      const msg = err.response?.data?.message || err.response?.data || "Could not stop auction";
+      setErrorMsg(typeof msg === 'string' ? msg : JSON.stringify(msg));
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  // Seller or Admin: Extend +15 Minutes
+  const handleExtendAuction = async (minutes = 15) => {
+    if (!id || !auction) return;
+    setActionLoading('extend');
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      const res = await api.post(`/auctions/${id}/extend?minutes=${minutes}`);
+      setAuction(res.data);
+      setSuccessMsg(`Auction duration extended by +${minutes} minutes.`);
+      await loadData();
+    } catch (err: any) {
+      const msg = err.response?.data?.message || err.response?.data || "Could not extend auction";
+      setErrorMsg(typeof msg === 'string' ? msg : JSON.stringify(msg));
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  // Buyer: Apply Coupon Code
+  const handleApplyCoupon = async (overrideCode?: string) => {
+    const codeToUse = (overrideCode ?? couponCode).trim().toUpperCase();
+    if (!codeToUse) {
+      setCouponMsg({ type: 'err', text: 'Enter a coupon code first.' });
+      return;
+    }
+    if (!user || !id) {
+      setCouponMsg({ type: 'err', text: 'Please sign in to apply a coupon.' });
+      return;
+    }
+
+    const baseAmt = !isNaN(parseFloat(bidAmount)) && parseFloat(bidAmount) > 0
+      ? parseFloat(bidAmount)
+      : minNextBid;
+
+    setApplyingCoupon(true);
+    setCouponMsg(null);
+    try {
+      const res = await api.post('/payments/coupons/apply', {
+        auctionId: Number(id),
+        code: codeToUse,
+        amount: baseAmt,
+      });
+      setAppliedCoupon(res.data);
+      setCouponCode(codeToUse);
+      setCouponMsg({
+        type: 'ok',
+        text: `${res.data.code} applied! Save ${formatINR(res.data.discountAmount, 2)} on settlement.`,
+      });
+    } catch (err: any) {
+      const msg = err.response?.data?.message || "Invalid or ineligible coupon code";
+      setAppliedCoupon(null);
+      setCouponMsg({ type: 'err', text: typeof msg === 'string' ? msg : JSON.stringify(msg) });
+    } finally {
+      setApplyingCoupon(false);
+    }
+  };
 
   // Place Bid handler with strict purse >= bidding amount validation
   const handlePlaceBid = async (e: React.FormEvent) => {
@@ -168,7 +296,6 @@ export const AuctionDetailPage: React.FC = () => {
     setSuccessMsg(null);
 
     try {
-      // Verify live purse balance from payment-service before placing bid
       let currentPurse = wallet?.balance ?? 0;
       try {
         const walletRes = await api.get('/payments/wallet');
@@ -193,6 +320,20 @@ export const AuctionDetailPage: React.FC = () => {
         bidderId: user.id,
         bidAmount: amount,
       });
+
+      // Re-preview coupon discount against the newly placed bid amount if applied
+      if (appliedCoupon?.code) {
+        try {
+          const cRes = await api.post('/payments/coupons/apply', {
+            auctionId: Number(id),
+            code: appliedCoupon.code,
+            amount,
+          });
+          setAppliedCoupon(cRes.data);
+        } catch {
+          // ignore coupon preview refresh error
+        }
+      }
 
       setSuccessMsg(`Bid of ${formatINR(amount, 2)} accepted!`);
       setBidAmount('');
@@ -233,8 +374,10 @@ export const AuctionDetailPage: React.FC = () => {
       ? auction.currentPrice
       : startingPrice;
   const minIncrement = auction.minIncrement ?? auction.minBidIncrement ?? auction.minimumIncrement ?? 1;
-  const minNextBid = currentPrice + minIncrement;
+  const minNextBid = bids.length === 0 && !auction.winnerId ? startingPrice : currentPrice + minIncrement;
   const isLive = auction.status === 'ACTIVE';
+  const canControlAuction = Boolean(user && (user.id === auction.sellerId || user.role === 'ADMIN') && isLive);
+  const countdownText = isLive ? formatCountdown(auction.endTime, nowMs, true) : 'Ended';
 
   const purseBalance = wallet?.balance ?? 0;
   const parsedEnteredBid = parseFloat(bidAmount);
@@ -247,7 +390,7 @@ export const AuctionDetailPage: React.FC = () => {
     <div className="min-h-screen bg-cream text-black py-10 px-6 sm:px-8">
       <div className="max-w-7xl mx-auto space-y-8">
 
-        {/* Top Bar: Back Link, Layout Switcher Button, Socket Status */}
+        {/* Top Bar */}
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-cream-border">
           <Link
             to="/auctions"
@@ -258,7 +401,7 @@ export const AuctionDetailPage: React.FC = () => {
           </Link>
 
           <div className="flex flex-wrap items-center gap-3">
-            {/* Layout Switcher Button */}
+            {/* Layout Switcher */}
             <div
               className="inline-flex items-center rounded-sm border border-neutral-300 bg-white p-1 shadow-sm"
               role="group"
@@ -299,6 +442,40 @@ export const AuctionDetailPage: React.FC = () => {
           </div>
         </div>
 
+        {/* Creator / Admin Management Controls */}
+        {canControlAuction && (
+          <div className="bg-white border-2 border-gold rounded-sm p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <span className="text-[10px] uppercase tracking-[0.2em] font-bold text-gold-dark block">
+                {user?.role === 'ADMIN' ? 'Administrator Controls' : 'Consignor / Creator Controls'}
+              </span>
+              <p className="text-xs text-black font-medium mt-0.5">
+                Stop the auction anytime to immediately cut off the highest bidder&apos;s purse and settle, or add +15 minutes.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => handleExtendAuction(15)}
+                disabled={actionLoading !== null}
+                className="px-4 py-2.5 rounded-sm bg-cream hover:bg-gold text-black border border-gold-dark text-xs uppercase tracking-wider font-bold flex items-center gap-1.5 transition-colors shadow-sm disabled:opacity-60"
+              >
+                <PlusCircle className="w-4 h-4 text-black" />
+                <span>{actionLoading === 'extend' ? 'Extending...' : 'Extend +15 Min'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleStopAuction}
+                disabled={actionLoading !== null}
+                className="px-4 py-2.5 rounded-sm bg-red-600 hover:bg-red-700 text-white border border-red-800 text-xs uppercase tracking-wider font-bold flex items-center gap-1.5 transition-colors shadow-sm disabled:opacity-60"
+              >
+                <StopCircle className="w-4 h-4 text-white" />
+                <span>{actionLoading === 'stop' ? 'Stopping & Settling...' : 'Stop & Settle Auction'}</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Main Content Grid */}
         <div className={`grid gap-8 ${viewLayout === 'theater' ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-3'}`}>
 
@@ -314,10 +491,16 @@ export const AuctionDetailPage: React.FC = () => {
                   }}
                   className={`w-full h-full transition-all duration-300 ${imageFit === 'contain' ? 'object-contain p-4' : 'object-cover'}`}
                 />
-                <div className="absolute top-4 left-4">
+                <div className="absolute top-4 left-4 flex items-center gap-2">
                   <span className="px-3 py-1.5 rounded-sm text-xs font-bold uppercase tracking-widest bg-gold text-black border border-gold-dark flex items-center gap-1.5 shadow-sm">
                     <Tag className="w-3.5 h-3.5 text-black" />
                     {auction.category}
+                  </span>
+                  <span className={`px-3 py-1.5 rounded-sm text-xs font-mono font-bold border shadow-sm flex items-center gap-1.5 ${
+                    isLive ? 'bg-midnight/90 text-white border-white/25' : 'bg-white text-black border-neutral-300'
+                  }`}>
+                    <Clock className="w-3.5 h-3.5 text-gold" />
+                    {countdownText}
                   </span>
                 </div>
 
@@ -425,8 +608,15 @@ export const AuctionDetailPage: React.FC = () => {
           {/* Right Column: Bid Placement Panel */}
           <div className="space-y-6">
             <div className="bg-white rounded-sm border border-cream-border p-8 shadow-sm sticky top-24">
-              <div className="text-[10px] uppercase tracking-[0.2em] text-black font-bold mb-1">
-                {auction.status === 'ACTIVE' ? 'Current Highest Bid' : 'Auction Finished'}
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <div className="text-[10px] uppercase tracking-[0.2em] text-black font-bold">
+                  {auction.status === 'ACTIVE' ? 'Current Highest Bid' : 'Final Settled Price'}
+                </div>
+                {isLive && (
+                  <span className="text-[11px] font-mono font-bold text-black bg-cream px-2 py-0.5 rounded-sm border border-cream-border">
+                    {countdownText}
+                  </span>
+                )}
               </div>
               <div className="font-serif text-4xl font-bold text-black mb-5">
                 {formatINR(currentPrice, 2)}
@@ -435,7 +625,7 @@ export const AuctionDetailPage: React.FC = () => {
               {/* Current Purse Balance Box */}
               {user && (
                 <div className={`p-4 rounded-sm border mb-6 ${
-                  hasInsufficientPurse
+                  hasInsufficientPurse && isLive
                     ? 'bg-red-50 border-red-300 text-black'
                     : 'bg-cream border-cream-border text-black'
                 }`}>
@@ -454,7 +644,7 @@ export const AuctionDetailPage: React.FC = () => {
                   <div className="font-mono text-lg font-bold text-black mt-1">
                     {formatINR(purseBalance, 2)}
                   </div>
-                  {hasInsufficientPurse && (
+                  {hasInsufficientPurse && isLive && (
                     <p className="text-[11px] text-red-700 font-semibold mt-1.5">
                       Purse must be &ge; bidding amount ({formatINR(amountToCheck, 2)}).
                     </p>
@@ -463,37 +653,50 @@ export const AuctionDetailPage: React.FC = () => {
               )}
 
               {auction.status === 'CLOSED' && (
-                <div className="p-4 rounded-sm bg-cream border border-cream-border text-black text-xs mb-6">
-                  <span className="font-bold block text-sm mb-1">Auction Closed</span>
-                  Winner: {auction.winnerId ? `Collector #${auction.winnerId}` : 'No winning bids'}.
+                <div className="p-4 rounded-sm bg-cream border border-cream-border text-black text-xs mb-6 space-y-1.5">
+                  <span className="font-bold block text-sm">Auction Ended &amp; Settled</span>
+                  <div>
+                    Winner:{' '}
+                    <span className="font-bold">
+                      {auction.winnerId
+                        ? (auction.winnerName || `Collector #${auction.winnerId}`)
+                        : 'No winning bids'}
+                    </span>
+                  </div>
+                  {auction.winnerId && (
+                    <div className="text-[11px] text-neutral-800">
+                      Highest bidder&apos;s purse amount has been deducted and credited to seller. Check Dashboard &rarr; Transactions.
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {errorMsg && (
+                <div className="p-3.5 rounded-sm bg-red-50 border border-red-300 text-red-800 text-xs flex flex-col gap-2 mb-4">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span className="font-medium">{errorMsg}</span>
+                  </div>
+                  {errorMsg.toLowerCase().includes('purse') && (
+                    <Link
+                      to="/dashboard"
+                      className="inline-flex items-center justify-center px-3 py-1.5 rounded-sm bg-gold hover:bg-gold-hover text-black border border-gold-dark font-bold text-[11px] uppercase tracking-wider self-start"
+                    >
+                      Add Funds in Wallet &rarr;
+                    </Link>
+                  )}
+                </div>
+              )}
+
+              {successMsg && (
+                <div className="p-3 rounded-sm bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs flex items-center gap-2 font-semibold mb-4">
+                  <CheckCircle className="w-4 h-4 shrink-0" />
+                  <span>{successMsg}</span>
                 </div>
               )}
 
               {isLive && (
                 <form onSubmit={handlePlaceBid} className="space-y-5">
-                  {errorMsg && (
-                    <div className="p-3.5 rounded-sm bg-red-50 border border-red-300 text-red-800 text-xs flex flex-col gap-2">
-                      <div className="flex items-start gap-2">
-                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                        <span className="font-medium">{errorMsg}</span>
-                      </div>
-                      {errorMsg.toLowerCase().includes('purse') && (
-                        <Link
-                          to="/dashboard"
-                          className="inline-flex items-center justify-center px-3 py-1.5 rounded-sm bg-gold hover:bg-gold-hover text-black border border-gold-dark font-bold text-[11px] uppercase tracking-wider self-start"
-                        >
-                          Add Funds in Wallet &rarr;
-                        </Link>
-                      )}
-                    </div>
-                  )}
-                  {successMsg && (
-                    <div className="p-3 rounded-sm bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs flex items-center gap-2 font-semibold">
-                      <CheckCircle className="w-4 h-4 shrink-0" />
-                      <span>{successMsg}</span>
-                    </div>
-                  )}
-
                   <div>
                     <label className="text-[11px] uppercase tracking-wider text-black font-bold block mb-2">
                       Your Offer (Min: {formatINR(minNextBid, 2)})
@@ -518,7 +721,7 @@ export const AuctionDetailPage: React.FC = () => {
                       onClick={() => setBidAmount((minNextBid).toFixed(2))}
                       className="flex-1 py-2 rounded-sm bg-cream border border-neutral-300 text-xs font-mono font-bold text-black hover:bg-gold hover:border-gold-dark transition-colors"
                     >
-                      +₹{minIncrement.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                      Min ({formatINR(minNextBid)})
                     </button>
                     <button
                       type="button"
@@ -535,6 +738,70 @@ export const AuctionDetailPage: React.FC = () => {
                       +₹1,000
                     </button>
                   </div>
+
+                  {/* Coupon Integration Widget */}
+                  {user && user.id !== auction.sellerId && (
+                    <div className="p-4 rounded-sm bg-cream border border-cream-border space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] uppercase tracking-wider font-bold text-black flex items-center gap-1.5">
+                          <Ticket className="w-3.5 h-3.5 text-gold-dark" />
+                          Apply Promo Coupon
+                        </span>
+                        {appliedCoupon?.valid && (
+                          <span className="px-2 py-0.5 rounded-sm bg-emerald-100 border border-emerald-300 text-emerald-800 text-[10px] font-bold">
+                            -{formatINR(appliedCoupon.discountAmount, 2)} OFF
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={couponCode}
+                          onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                          placeholder="Enter code (e.g. VIP10)"
+                          className="flex-1 px-3 py-2 rounded-sm bg-white border border-neutral-300 text-black font-mono text-xs uppercase font-bold focus:outline-none focus:border-gold"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleApplyCoupon()}
+                          disabled={applyingCoupon}
+                          className="px-3.5 py-2 rounded-sm bg-gold hover:bg-gold-hover text-black border border-gold-dark text-xs uppercase font-bold transition-colors"
+                        >
+                          {applyingCoupon ? '...' : 'Apply'}
+                        </button>
+                      </div>
+
+                      {activeCoupons.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {activeCoupons.map((c) => (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => handleApplyCoupon(c.code)}
+                              className="px-2 py-1 rounded-sm bg-white hover:bg-gold border border-neutral-300 text-[10px] font-mono font-bold text-black transition-colors"
+                              title={c.description || c.code}
+                            >
+                              {c.code} ({c.discountType === 'PERCENTAGE' ? `${c.discountValue}%` : `₹${c.discountValue}`})
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {couponMsg && (
+                        <p className={`text-[11px] font-semibold ${couponMsg.type === 'ok' ? 'text-emerald-800' : 'text-red-700'}`}>
+                          {couponMsg.text}
+                        </p>
+                      )}
+
+                      {appliedCoupon?.valid && (
+                        <div className="text-[11px] font-mono text-black bg-white p-2 rounded-sm border border-cream-border flex justify-between">
+                          <span>Net Settlement Est.:</span>
+                          <span className="font-bold text-emerald-800">{formatINR(appliedCoupon.finalAmount, 2)}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <button
                     type="submit"
@@ -563,7 +830,7 @@ export const AuctionDetailPage: React.FC = () => {
                   <span>Purse &amp; Mutex Verified</span>
                 </div>
                 <p className="text-[11px] text-neutral-800 leading-relaxed font-sans">
-                  Bids verify available purse funds in INR and are atomically locked with zero race conditions on the distributed ledger.
+                  Bids verify available purse funds in INR and settle automatically when ended or stopped early by the seller.
                 </p>
               </div>
             </div>

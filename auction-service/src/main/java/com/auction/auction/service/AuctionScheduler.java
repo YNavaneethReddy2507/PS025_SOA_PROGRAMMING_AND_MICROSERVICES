@@ -16,7 +16,7 @@ public class AuctionScheduler {
         this.auctionService = auctionService;
     }
 
-    @Scheduled(fixedDelay = 30000) // check every 30 seconds
+    @Scheduled(fixedDelay = 10000) // check every 10 seconds
     public void processExpiredAuctions() {
         log.debug("Running scheduled check for expired auctions...");
         auctionService.checkAndCloseExpiredAuctions();

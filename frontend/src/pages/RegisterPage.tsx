@@ -78,7 +78,7 @@ export const RegisterPage: React.FC = () => {
               required
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="e.g. NavaneethReddy"
+              placeholder="e.g. Username"
               className="w-full px-4 py-3 rounded-sm bg-cream border border-neutral-300 text-black placeholder:text-neutral-500 text-sm focus:outline-none focus:border-gold transition-colors"
             />
           </div>
@@ -121,8 +121,8 @@ export const RegisterPage: React.FC = () => {
                 onClick={() => setRole('BUYER')}
                 aria-pressed={role === 'BUYER'}
                 className={`py-2.5 rounded-sm text-xs uppercase tracking-wider font-bold border transition-all ${role === 'BUYER'
-                    ? 'bg-gold text-black border-gold-dark shadow-sm'
-                    : 'bg-cream border-neutral-300 text-black hover:bg-neutral-200'
+                  ? 'bg-gold text-black border-gold-dark shadow-sm'
+                  : 'bg-cream border-neutral-300 text-black hover:bg-neutral-200'
                   }`}
               >
                 Bidder / Collector
@@ -132,8 +132,8 @@ export const RegisterPage: React.FC = () => {
                 onClick={() => setRole('SELLER')}
                 aria-pressed={role === 'SELLER'}
                 className={`py-2.5 rounded-sm text-xs uppercase tracking-wider font-bold border transition-all ${role === 'SELLER'
-                    ? 'bg-gold text-black border-gold-dark shadow-sm'
-                    : 'bg-cream border-neutral-300 text-black hover:bg-neutral-200'
+                  ? 'bg-gold text-black border-gold-dark shadow-sm'
+                  : 'bg-cream border-neutral-300 text-black hover:bg-neutral-200'
                   }`}
               >
                 Consignor / Seller

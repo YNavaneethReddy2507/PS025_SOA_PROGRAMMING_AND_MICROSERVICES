@@ -138,6 +138,19 @@ public class AuctionController {
         return ResponseEntity.ok(response);
     }
 
+    @PostMapping("/{id}/extend")
+    public ResponseEntity<AuctionResponse> extendAuction(
+            @PathVariable("id") Long id,
+            @RequestParam(value = "minutes", defaultValue = "15") int minutes,
+            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
+            @RequestHeader(value = "X-User-Role", required = false) String headerRole,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader) {
+        Long userId = extractUserId(headerUserId, authHeader);
+        String userRole = extractUserRole(headerRole, authHeader);
+        AuctionResponse response = auctionService.extendAuction(id, minutes, userId, userRole);
+        return ResponseEntity.ok(response);
+    }
+
     @PostMapping("/{id}/cancel")
     public ResponseEntity<AuctionResponse> cancelAuction(
             @PathVariable("id") Long id,

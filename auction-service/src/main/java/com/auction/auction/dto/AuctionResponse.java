@@ -22,6 +22,7 @@ public class AuctionResponse {
     private Long sellerId;
     private String sellerName;
     private Long winnerId;
+    private String winnerName;
     private Long version;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -186,6 +187,14 @@ public class AuctionResponse {
         this.winnerId = winnerId;
     }
 
+    public String getWinnerName() {
+        return winnerName;
+    }
+
+    public void setWinnerName(String winnerName) {
+        this.winnerName = winnerName;
+    }
+
     public Long getVersion() {
         return version;
     }
@@ -251,6 +260,7 @@ public class AuctionResponse {
         private Long sellerId;
         private String sellerName;
         private Long winnerId;
+        private String winnerName;
         private Long version;
         private LocalDateTime createdAt;
         private LocalDateTime updatedAt;
@@ -343,6 +353,11 @@ public class AuctionResponse {
             return this;
         }
 
+        public AuctionResponseBuilder winnerName(String winnerName) {
+            this.winnerName = winnerName;
+            return this;
+        }
+
         public AuctionResponseBuilder winningBidderId(Long winningBidderId) {
             this.winnerId = winningBidderId;
             return this;
@@ -369,6 +384,7 @@ public class AuctionResponse {
             AuctionResponse res = new AuctionResponse(id, title, description, category, imageUrl, startingPrice, actualCurrentPrice,
                     minimumIncrement, actualReservePrice, startTime, endTime, status, sellerId, winnerId, version, createdAt, updatedAt);
             res.setSellerName(this.sellerName);
+            res.setWinnerName(this.winnerName);
             return res;
         }
     }

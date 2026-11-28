@@ -17,6 +17,7 @@ public interface AuctionService {
     // Lifecycle operations
     AuctionResponse startAuction(Long id, Long userId, String userRole);
     AuctionResponse closeAuction(Long id, Long userId, String userRole);
+    AuctionResponse extendAuction(Long id, int minutes, Long userId, String userRole);
     AuctionResponse cancelAuction(Long id, Long userId, String userRole);
     AuctionResponse activateAuction(Long id, Long userId, String userRole);
 

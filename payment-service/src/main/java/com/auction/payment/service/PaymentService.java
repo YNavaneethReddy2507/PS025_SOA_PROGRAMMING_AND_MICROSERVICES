@@ -2,6 +2,7 @@ package com.auction.payment.service;
 
 import com.auction.payment.dto.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public interface PaymentService {
@@ -17,4 +18,12 @@ public interface PaymentService {
     PaymentResponse getPaymentByAuctionId(Long auctionId);
     PaymentResponse getPaymentByAuctionId(Long auctionId, Long callerUserId, String callerRole);
     WalletResponse getWalletByUserId(Long userId, Long callerUserId, String callerRole);
+
+    // Coupon management & checkout integration
+    CouponResponse createCoupon(CreateCouponRequest request, String callerRole);
+    List<CouponResponse> getAllCoupons(boolean activeOnly);
+    CouponResponse toggleCouponStatus(Long id, Boolean active, String callerRole);
+    void deleteCoupon(Long id, String callerRole);
+    CouponApplicationResponse applyCouponToAuction(Long auctionId, Long buyerId, String code, BigDecimal baseAmount);
+    CouponApplicationResponse getAppliedCoupon(Long auctionId, Long buyerId, BigDecimal baseAmount);
 }

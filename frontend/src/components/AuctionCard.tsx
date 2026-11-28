@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import type { AuctionItem } from '../types';
 import { ArrowUpRight, Clock } from 'lucide-react';
-import { formatINR } from '../utils/format';
+import { formatINR, formatCountdown } from '../utils/format';
 
 interface Props {
   auction: AuctionItem;
@@ -11,6 +11,14 @@ interface Props {
 }
 
 export const AuctionCard: React.FC<Props> = ({ auction, theme = 'light', layout = 'grid' }) => {
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    if (auction.status !== 'ACTIVE') return;
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [auction.status]);
+
   const startingPrice = auction.startingPrice ?? 0;
   const currentPrice = (auction.currentHighestBid && auction.currentHighestBid > 0)
     ? auction.currentHighestBid
@@ -22,14 +30,7 @@ export const AuctionCard: React.FC<Props> = ({ auction, theme = 'light', layout 
   const defaultImg = 'https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=800&q=80';
   const img = auction.imageUrl || defaultImg;
 
-  const getTimeRemaining = (endTime: string) => {
-    const total = Date.parse(endTime) - Date.now();
-    if (total <= 0) return 'Closed';
-    const days = Math.floor(total / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((total / (1000 * 60 * 60)) % 24);
-    const minutes = Math.floor((total / 1000 / 60) % 60);
-    return `${days}d ${String(hours).padStart(2, '0')}h ${String(minutes).padStart(2, '0')}m`;
-  };
+  const timeRemainingLabel = isLive ? formatCountdown(auction.endTime, nowMs, true) : 'Closed';
 
   const isDark = theme === 'dark';
 
@@ -109,7 +110,7 @@ export const AuctionCard: React.FC<Props> = ({ auction, theme = 'light', layout 
               </span>
               <span className={`text-xs font-mono font-semibold inline-flex items-center gap-1 ${isDark ? 'text-neutral-200' : 'text-black'}`}>
                 <Clock className="w-3 h-3 text-gold-dark" />
-                {getTimeRemaining(auction.endTime)}
+                {timeRemainingLabel}
               </span>
             </div>
           </div>
@@ -183,7 +184,7 @@ export const AuctionCard: React.FC<Props> = ({ auction, theme = 'light', layout 
                 Time remaining
               </span>
               <span className={`text-xs font-mono font-semibold ${isDark ? 'text-neutral-200' : 'text-black'}`}>
-                {getTimeRemaining(auction.endTime)}
+                {timeRemainingLabel}
               </span>
             </div>
           </div>

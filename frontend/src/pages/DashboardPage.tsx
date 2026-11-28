@@ -1,9 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/client';
-import type { AuctionItem, BidRecord } from '../types';
+import type { AuctionItem, BidRecord, PaymentTransaction } from '../types';
 import { formatINR, formatBidDateTime } from '../utils/format';
-import { Wallet, TrendingUp, Award, IndianRupee, Plus, CheckCircle, Clock } from 'lucide-react';
+import {
+  Wallet,
+  TrendingUp,
+  Award,
+  IndianRupee,
+  Plus,
+  CheckCircle,
+  Clock,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Receipt,
+  StopCircle,
+  PlusCircle,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export const DashboardPage: React.FC = () => {
@@ -13,9 +26,11 @@ export const DashboardPage: React.FC = () => {
   const [loadingDeposit, setLoadingDeposit] = useState(false);
   const [userBids, setUserBids] = useState<BidRecord[]>([]);
   const [userAuctions, setUserAuctions] = useState<AuctionItem[]>([]);
-  const [activeTab, setActiveTab] = useState<'bids' | 'auctions' | 'wallet'>('wallet');
+  const [transactions, setTransactions] = useState<PaymentTransaction[]>([]);
+  const [activeTab, setActiveTab] = useState<'wallet' | 'transactions' | 'bids' | 'auctions'>('wallet');
+  const [lotActionMsg, setLotActionMsg] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadPortfolio = () => {
     if (!user) return;
 
     api.get(`/bids/bidder/${user.id}`).then((res) => {
@@ -26,11 +41,19 @@ export const DashboardPage: React.FC = () => {
           bidTime: b.bidTime || b.bidTimestamp || b.acceptedAt || '',
         })));
       }
-    }).catch(() => { });
+    }).catch(() => {});
 
     api.get(`/auctions/seller/${user.id}`).then((res) => {
       if (Array.isArray(res.data)) setUserAuctions(res.data);
-    }).catch(() => { });
+    }).catch(() => {});
+
+    api.get('/payments/transactions/me').then((res) => {
+      if (Array.isArray(res.data)) setTransactions(res.data);
+    }).catch(() => {});
+  };
+
+  useEffect(() => {
+    loadPortfolio();
   }, [user]);
 
   const handleDeposit = async (e: React.FormEvent) => {
@@ -44,6 +67,7 @@ export const DashboardPage: React.FC = () => {
       await api.post('/payments/wallet/deposit', { amount: amt });
       setDepositSuccess(true);
       await refreshWallet();
+      loadPortfolio();
       setTimeout(() => setDepositSuccess(false), 3000);
     } catch (err) {
       console.error("Deposit error", err);
@@ -52,12 +76,33 @@ export const DashboardPage: React.FC = () => {
     }
   };
 
+  const handleStopLot = async (auctionId: number) => {
+    try {
+      await api.post(`/auctions/${auctionId}/close`);
+      setLotActionMsg(`Lot #${auctionId} stopped & settled cleanly.`);
+      await refreshWallet();
+      loadPortfolio();
+    } catch (err: any) {
+      setLotActionMsg(err.response?.data?.message || 'Failed to stop lot');
+    }
+  };
+
+  const handleExtendLot = async (auctionId: number) => {
+    try {
+      await api.post(`/auctions/${auctionId}/extend?minutes=15`);
+      setLotActionMsg(`Lot #${auctionId} extended by +15 minutes.`);
+      loadPortfolio();
+    } catch (err: any) {
+      setLotActionMsg(err.response?.data?.message || 'Failed to extend lot');
+    }
+  };
+
   if (!user) {
     return (
       <div className="min-h-screen bg-cream flex items-center justify-center px-4 text-black">
         <div className="max-w-md w-full bg-white border border-cream-border rounded-sm p-10 text-center shadow-sm space-y-4">
           <span className="font-serif text-2xl font-bold text-black block">Collector Access</span>
-          <p className="text-xs text-neutral-700">Please sign in to access your digital INR wallet and active bidding portfolio.</p>
+          <p className="text-xs text-neutral-700">Please sign in to access your digital INR wallet, transactions, and bidding portfolio.</p>
           <Link to="/login" className="inline-block px-6 py-3 rounded-sm bg-gold hover:bg-gold-hover text-black border border-gold-dark text-xs uppercase tracking-wider font-bold transition-all shadow-sm">
             Sign In to Account
           </Link>
@@ -65,6 +110,28 @@ export const DashboardPage: React.FC = () => {
       </div>
     );
   }
+
+  // Classify each transaction cleanly: RED = Deducted, GREEN = Credited
+  const isTransactionDebit = (tx: PaymentTransaction) => {
+    if (tx.type === 'DEPOSIT' || tx.type === 'REFUND') return false;
+    if (tx.type === 'WITHDRAWAL') return true;
+    return tx.buyerId === user.id;
+  };
+
+  const getEffectiveTxAmount = (tx: PaymentTransaction) => {
+    if (tx.type === 'SETTLEMENT' && tx.sellerId === user.id && tx.netSellerPayout != null) {
+      return Number(tx.netSellerPayout);
+    }
+    return Number(tx.amount ?? 0);
+  };
+
+  const totalCredited = transactions
+    .filter((tx) => !isTransactionDebit(tx))
+    .reduce((sum, tx) => sum + getEffectiveTxAmount(tx), 0);
+
+  const totalDeducted = transactions
+    .filter((tx) => isTransactionDebit(tx))
+    .reduce((sum, tx) => sum + getEffectiveTxAmount(tx), 0);
 
   return (
     <div className="min-h-screen bg-cream text-black py-12 px-6 sm:px-8">
@@ -85,7 +152,7 @@ export const DashboardPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-4 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-4 w-full sm:w-auto">
             <div className="flex-1 sm:flex-initial p-4 px-6 rounded-sm bg-cream border border-cream-border text-right">
               <span className="text-[10px] uppercase tracking-[0.2em] text-neutral-700 font-semibold block">Purse Escrow Balance (INR)</span>
               <span className="font-serif text-3xl font-bold text-black">{formatINR(wallet?.balance ?? 0, 2)}</span>
@@ -93,34 +160,48 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Tabs */}
+        {/* Navigation Tabs */}
         <div className="flex flex-wrap items-center gap-3 border-b border-cream-border pb-3 text-xs uppercase tracking-wider font-bold">
           <button
             onClick={() => setActiveTab('wallet')}
-            className={`px-5 py-2.5 rounded-sm transition-all flex items-center gap-2 border ${activeTab === 'wallet'
+            className={`px-5 py-2.5 rounded-sm transition-all flex items-center gap-2 border ${
+              activeTab === 'wallet'
                 ? 'bg-gold text-black border-gold-dark shadow-sm'
                 : 'bg-white text-black hover:bg-neutral-100 border-cream-border'
-              }`}
+            }`}
           >
             <Wallet className="w-3.5 h-3.5 text-black" />
             Wallet &amp; Deposit
           </button>
           <button
-            onClick={() => setActiveTab('bids')}
-            className={`px-5 py-2.5 rounded-sm transition-all flex items-center gap-2 border ${activeTab === 'bids'
+            onClick={() => setActiveTab('transactions')}
+            className={`px-5 py-2.5 rounded-sm transition-all flex items-center gap-2 border ${
+              activeTab === 'transactions'
                 ? 'bg-gold text-black border-gold-dark shadow-sm'
                 : 'bg-white text-black hover:bg-neutral-100 border-cream-border'
-              }`}
+            }`}
+          >
+            <Receipt className="w-3.5 h-3.5 text-black" />
+            Transactions ({transactions.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('bids')}
+            className={`px-5 py-2.5 rounded-sm transition-all flex items-center gap-2 border ${
+              activeTab === 'bids'
+                ? 'bg-gold text-black border-gold-dark shadow-sm'
+                : 'bg-white text-black hover:bg-neutral-100 border-cream-border'
+            }`}
           >
             <TrendingUp className="w-3.5 h-3.5 text-black" />
             My Bids ({userBids.length})
           </button>
           <button
             onClick={() => setActiveTab('auctions')}
-            className={`px-5 py-2.5 rounded-sm transition-all flex items-center gap-2 border ${activeTab === 'auctions'
+            className={`px-5 py-2.5 rounded-sm transition-all flex items-center gap-2 border ${
+              activeTab === 'auctions'
                 ? 'bg-gold text-black border-gold-dark shadow-sm'
                 : 'bg-white text-black hover:bg-neutral-100 border-cream-border'
-              }`}
+            }`}
           >
             <Award className="w-3.5 h-3.5 text-black" />
             My Listed Lots ({userAuctions.length})
@@ -146,7 +227,7 @@ export const DashboardPage: React.FC = () => {
               {depositSuccess && (
                 <div className="p-3.5 rounded-sm bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs flex items-center gap-2">
                   <CheckCircle className="w-4 h-4 text-emerald-700" />
-                  <span className="font-semibold">Deposit processed instantly! Escrow balance updated.</span>
+                  <span className="font-semibold">Deposit credited! Escrow balance updated.</span>
                 </div>
               )}
 
@@ -191,10 +272,10 @@ export const DashboardPage: React.FC = () => {
             <div className="bg-white rounded-sm border border-cream-border p-8 space-y-6 shadow-sm">
               <div>
                 <span className="text-[10px] uppercase tracking-[0.25em] font-bold text-gold-dark block mb-1">
-                  Node Status
+                  Ledger Summary
                 </span>
                 <h3 className="font-serif text-2xl font-bold text-black flex items-center gap-2">
-                  <Clock className="w-5 h-5 text-gold-dark" /> Escrow Balance Ledger
+                  <Clock className="w-5 h-5 text-gold-dark" /> Escrow Balance &amp; Totals
                 </h3>
               </div>
 
@@ -204,24 +285,107 @@ export const DashboardPage: React.FC = () => {
                   <span className="text-black font-mono font-bold text-sm">{formatINR(wallet?.balance ?? 0, 2)}</span>
                 </div>
                 <div className="flex justify-between py-1.5 border-b border-cream-border">
-                  <span className="text-neutral-700 uppercase tracking-wider text-[10px] font-semibold">Settlement Node:</span>
-                  <span className="text-black font-semibold">Active &amp; Synchronized</span>
+                  <span className="text-neutral-700 uppercase tracking-wider text-[10px] font-semibold">Total Credited:</span>
+                  <span className="text-emerald-700 font-mono font-bold text-sm">+{formatINR(totalCredited, 2)}</span>
+                </div>
+                <div className="flex justify-between py-1.5 border-b border-cream-border">
+                  <span className="text-neutral-700 uppercase tracking-wider text-[10px] font-semibold">Total Deducted:</span>
+                  <span className="text-red-700 font-mono font-bold text-sm">-{formatINR(totalDeducted, 2)}</span>
                 </div>
                 <div className="flex justify-between py-1.5">
-                  <span className="text-neutral-700 uppercase tracking-wider text-[10px] font-semibold">Microservice Router:</span>
-                  <span className="text-black font-mono">payment-service :8084</span>
+                  <span className="text-neutral-700 uppercase tracking-wider text-[10px] font-semibold">Settlement Node:</span>
+                  <span className="text-black font-mono font-semibold">payment-service :8084</span>
                 </div>
               </div>
             </div>
           </div>
         )}
 
-        {/* Tab 2: My Bids */}
+        {/* Tab 2: Transactions (Red for Deducted, Green for Credited) */}
+        {activeTab === 'transactions' && (
+          <div className="bg-white rounded-sm border border-cream-border p-8 shadow-sm space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h3 className="font-serif text-2xl font-bold text-black">Purse Ledger &amp; Transactions</h3>
+                <p className="text-xs text-neutral-700 mt-1">
+                  Deducted winning auction amounts appear in <span className="text-red-700 font-bold">Red</span>; credited sales &amp; deposits appear in <span className="text-emerald-700 font-bold">Green</span>.
+                </p>
+              </div>
+              <div className="flex gap-3 text-xs font-mono">
+                <span className="px-3 py-1.5 rounded-sm bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold">
+                  Credited: +{formatINR(totalCredited, 2)}
+                </span>
+                <span className="px-3 py-1.5 rounded-sm bg-red-50 border border-red-200 text-red-700 font-bold">
+                  Deducted: -{formatINR(totalDeducted, 2)}
+                </span>
+              </div>
+            </div>
+
+            {transactions.length === 0 ? (
+              <p className="text-xs text-neutral-700 py-10 text-center">No wallet transactions recorded yet.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-cream-border text-black uppercase tracking-wider text-[10px]">
+                      <th className="py-3">Entry</th>
+                      <th className="py-3">Type</th>
+                      <th className="py-3">Amount</th>
+                      <th className="py-3">Details / Coupon</th>
+                      <th className="py-3">Date &amp; Time</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-cream-border">
+                    {transactions.map((tx) => {
+                      const isDebit = isTransactionDebit(tx);
+                      const effectiveAmt = getEffectiveTxAmount(tx);
+                      return (
+                        <tr key={tx.id || tx.transactionId} className={isDebit ? 'bg-red-50/40' : 'bg-emerald-50/40'}>
+                          <td className="py-3.5">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-sm text-[10px] font-bold uppercase tracking-wider border ${
+                                isDebit
+                                  ? 'bg-red-100 text-red-700 border-red-300'
+                                  : 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                              }`}
+                            >
+                              {isDebit ? (
+                                <ArrowUpRight className="w-3 h-3 text-red-700" />
+                              ) : (
+                                <ArrowDownLeft className="w-3 h-3 text-emerald-800" />
+                              )}
+                              {isDebit ? 'DEDUCTED' : 'CREDITED'}
+                            </span>
+                          </td>
+                          <td className="py-3.5 font-mono font-bold text-black">
+                            {tx.type || 'SETTLEMENT'}
+                            {tx.auctionId ? ` • Lot #${tx.auctionId}` : ''}
+                          </td>
+                          <td className={`py-3.5 font-mono font-bold text-sm ${isDebit ? 'text-red-700' : 'text-emerald-700'}`}>
+                            {isDebit ? `-${formatINR(effectiveAmt, 2)}` : `+${formatINR(effectiveAmt, 2)}`}
+                          </td>
+                          <td className="py-3.5 text-neutral-800 max-w-xs">
+                            {tx.remarks || 'Escrow transaction'}
+                          </td>
+                          <td className="py-3.5 font-mono text-neutral-800">
+                            {formatBidDateTime(tx.createdAt)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Tab 3: My Bids */}
         {activeTab === 'bids' && (
           <div className="bg-white rounded-sm border border-cream-border p-8 shadow-sm">
             <h3 className="font-serif text-2xl font-bold text-black mb-6">Your Recent Bid Placements</h3>
             {userBids.length === 0 ? (
-              <p className="text-xs text-neutral-700 py-10 text-center">You haven't placed any bids yet. Explore our curated lots to begin.</p>
+              <p className="text-xs text-neutral-700 py-10 text-center">You haven&apos;t placed any bids yet. Explore our curated lots to begin.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -256,49 +420,76 @@ export const DashboardPage: React.FC = () => {
           </div>
         )}
 
-        {/* Tab 3: My Auctions */}
+        {/* Tab 4: My Auctions (with Seller Stop & +15 Min controls) */}
         {activeTab === 'auctions' && (
-          <div className="bg-white rounded-sm border border-cream-border p-8 shadow-sm">
-            <div className="flex items-center justify-between mb-6">
+          <div className="bg-white rounded-sm border border-cream-border p-8 shadow-sm space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <h3 className="font-serif text-2xl font-bold text-black">Lots Listed by You</h3>
               <Link to="/create-auction" className="px-4 py-2 rounded-sm bg-gold hover:bg-gold-hover text-black border border-gold-dark text-xs uppercase tracking-wider font-bold flex items-center gap-1.5 transition-all shadow-sm">
                 <Plus className="w-3.5 h-3.5 text-black" /> Consign New Lot
               </Link>
             </div>
 
+            {lotActionMsg && (
+              <div className="p-3 rounded-sm bg-cream border border-gold-dark text-xs font-semibold text-black">
+                {lotActionMsg}
+              </div>
+            )}
+
             {userAuctions.length === 0 ? (
-              <p className="text-xs text-neutral-700 py-10 text-center">You haven't consigned any lots for auction yet.</p>
+              <p className="text-xs text-neutral-700 py-10 text-center">You haven&apos;t consigned any lots for auction yet.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-cream-border text-black uppercase tracking-wider text-[10px]">
                       <th className="py-3">Title</th>
-                      <th className="py-3">Category</th>
                       <th className="py-3">Current Bid</th>
+                      <th className="py-3">End Schedule</th>
                       <th className="py-3">Status</th>
-                      <th className="py-3 text-right">Catalog</th>
+                      <th className="py-3 text-right">Controls</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-cream-border">
                     {userAuctions.map((a) => (
                       <tr key={a.id}>
                         <td className="py-3.5 font-bold text-black">{a.title}</td>
-                        <td className="py-3.5 text-neutral-800">{a.category}</td>
                         <td className="py-3.5 font-mono font-bold text-black">{formatINR(a.currentHighestBid || a.startingPrice, 2)}</td>
+                        <td className="py-3.5 font-mono text-neutral-800">{formatBidDateTime(a.endTime)}</td>
                         <td className="py-3.5">
-                          <span className={`px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-wider border ${a.status === 'ACTIVE' ? 'bg-gold text-black border-gold-dark' : 'bg-cream text-black border-cream-border'
-                            }`}>
+                          <span className={`px-2 py-0.5 rounded-sm text-[10px] font-bold uppercase tracking-wider border ${
+                            a.status === 'ACTIVE' ? 'bg-gold text-black border-gold-dark' : 'bg-cream text-black border-cream-border'
+                          }`}>
                             {a.status}
                           </span>
                         </td>
                         <td className="py-3.5 text-right">
-                          <Link
-                            to={`/auctions/${a.id}`}
-                            className="inline-block px-3 py-1 rounded-sm bg-gold hover:bg-gold-hover text-black border border-gold-dark text-[11px] uppercase tracking-wider font-bold"
-                          >
-                            View &rarr;
-                          </Link>
+                          <div className="inline-flex items-center gap-2">
+                            {a.status === 'ACTIVE' && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleExtendLot(a.id)}
+                                  className="px-2.5 py-1 rounded-sm bg-cream hover:bg-gold text-black border border-neutral-300 text-[10px] uppercase font-bold inline-flex items-center gap-1"
+                                >
+                                  <PlusCircle className="w-3 h-3" /> +15m
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleStopLot(a.id)}
+                                  className="px-2.5 py-1 rounded-sm bg-red-600 hover:bg-red-700 text-white border border-red-800 text-[10px] uppercase font-bold inline-flex items-center gap-1"
+                                >
+                                  <StopCircle className="w-3 h-3" /> Stop
+                                </button>
+                              </>
+                            )}
+                            <Link
+                              to={`/auctions/${a.id}`}
+                              className="px-3 py-1 rounded-sm bg-gold hover:bg-gold-hover text-black border border-gold-dark text-[10px] uppercase tracking-wider font-bold"
+                            >
+                              View &rarr;
+                            </Link>
+                          </div>
                         </td>
                       </tr>
                     ))}

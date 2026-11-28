@@ -300,32 +300,48 @@ public class AuctionServiceImpl implements AuctionService {
                 if (auction.getStatus() == AuctionStatus.CANCELLED) {
                     throw new InvalidAuctionStateException("Cannot close a CANCELLED auction");
                 }
-                // Idempotent closing: return existing closed auction
                 if (auction.getStatus() == AuctionStatus.CLOSED) {
                     log.info("Auction ID {} is already CLOSED. Idempotent return.", id);
                     return mapToResponse(auction);
                 }
 
                 auction.setStatus(AuctionStatus.CLOSED);
-
-                // Fetch deterministic winning bid from Bidding Service
-                try {
-                    ClearanceResultDto clearance = biddingClient.calculateClearance(id);
-                    if (clearance != null && clearance.getWinningBidderId() != null) {
-                        auction.setWinnerId(clearance.getWinningBidderId());
-                        auction.setCurrentPrice(clearance.getWinningAmount());
-                        log.info("Auction ID {} closed with winner: {}, amount: {}", id, clearance.getWinningBidderId(),
-                                clearance.getWinningAmount());
-                    }
-                } catch (Exception e) {
-                    log.warn("Could not fetch clearance from Bidding Service during close for auction {}: {}", id,
-                            e.getMessage());
-                }
-
+                auction.setEndTime(LocalDateTime.now());
+                finalizeAndSettleAuction(auction, true);
                 Auction saved = auctionRepository.save(auction);
-                log.info("Closed auction ID: {}", saved.getId());
+                log.info("Stopped and settled auction ID: {} by user {}", saved.getId(), userId);
                 return mapToResponse(saved);
             });
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    @Override
+    @Transactional
+    public AuctionResponse extendAuction(Long id, int minutes, Long userId, String userRole) {
+        if (minutes <= 0 || minutes > 1440) {
+            throw new IllegalArgumentException("Extension minutes must be between 1 and 1440");
+        }
+        ReentrantLock lock = auctionLocks.computeIfAbsent(id, k -> new ReentrantLock(true));
+        lock.lock();
+        try {
+            Auction auction = findAuctionOrThrow(id);
+            verifyOwnershipOrAdmin(auction, userId, userRole);
+
+            if (auction.getStatus() != AuctionStatus.ACTIVE) {
+                throw new InvalidAuctionStateException("Only ACTIVE auctions can be extended");
+            }
+
+            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime baseEnd = (auction.getEndTime() != null && auction.getEndTime().isAfter(now))
+                    ? auction.getEndTime()
+                    : now;
+            auction.setEndTime(baseEnd.plusMinutes(minutes));
+
+            Auction saved = auctionRepository.save(auction);
+            log.info("Extended auction ID {} by {} minutes to {}", saved.getId(), minutes, saved.getEndTime());
+            return mapToResponse(saved);
         } finally {
             lock.unlock();
         }
@@ -424,54 +440,77 @@ public class AuctionServiceImpl implements AuctionService {
                 log.info("Initiating clearance for auction ID: {}", id);
                 auction.setStatus(AuctionStatus.CLOSED);
 
-                ClearanceResultDto clearanceResult;
-                try {
-                    clearanceResult = biddingClient.calculateClearance(id);
-                } catch (Exception e) {
-                    log.warn("Could not fetch clearance from Bidding Service for auction {}: {}", id, e.getMessage());
-                    BigDecimal reserve = auction.getReservePrice() != null ? auction.getReservePrice()
-                            : auction.getStartingPrice();
-                    clearanceResult = ClearanceResultDto.builder()
-                            .auctionId(id)
-                            .winningBidderId(auction.getWinnerId())
-                            .winningAmount(auction.getCurrentPrice())
-                            .reserveMet(auction.getCurrentPrice() != null
-                                    && auction.getCurrentPrice().compareTo(reserve) >= 0)
-                            .clearedAt(LocalDateTime.now())
-                            .clearanceStatus("CLEARED_LOCAL")
-                            .message("Local clearance fallback")
-                            .build();
-                }
-
-                if (clearanceResult != null && clearanceResult.getWinningBidderId() != null
-                        && clearanceResult.isReserveMet()) {
-                    auction.setWinnerId(clearanceResult.getWinningBidderId());
-                    auction.setCurrentPrice(clearanceResult.getWinningAmount());
-
-                    try {
-                        PaymentSettlementRequest settlementRequest = PaymentSettlementRequest.builder()
-                                .auctionId(id)
-                                .sellerId(auction.getSellerId())
-                                .buyerId(clearanceResult.getWinningBidderId())
-                                .amount(clearanceResult.getWinningAmount())
-                                .build();
-
-                        PaymentSettlementResponse paymentResponse = paymentClient.processSettlement(settlementRequest);
-                        log.info("Auction ID {} settled successfully with payment tx: {}", id,
-                                paymentResponse.getTransactionId());
-                    } catch (Exception e) {
-                        log.error("Payment settlement failed for auction ID {}: {}", id, e.getMessage());
-                    }
-                } else {
-                    log.info("Auction ID {} closed without winning bid (reserve not met or no bids)", id);
-                }
-
+                ClearanceResultDto clearanceResult = finalizeAndSettleAuction(auction, false);
                 auctionRepository.save(auction);
                 return clearanceResult;
             });
         } finally {
             lock.unlock();
         }
+    }
+
+    private ClearanceResultDto finalizeAndSettleAuction(Auction auction, boolean forceSettleIfHasBids) {
+        Long id = auction.getId();
+        ClearanceResultDto clearanceResult;
+        try {
+            clearanceResult = biddingClient != null ? biddingClient.calculateClearance(id) : null;
+        } catch (Exception e) {
+            log.warn("Could not fetch clearance from Bidding Service for auction {}: {}", id, e.getMessage());
+            clearanceResult = null;
+        }
+
+        if (clearanceResult == null) {
+            BigDecimal reserve = auction.getReservePrice() != null ? auction.getReservePrice()
+                    : auction.getStartingPrice();
+            boolean hasWinner = auction.getWinnerId() != null;
+            boolean reserveMet = hasWinner && (forceSettleIfHasBids
+                    || (auction.getCurrentPrice() != null && auction.getCurrentPrice().compareTo(reserve) >= 0));
+            clearanceResult = ClearanceResultDto.builder()
+                    .auctionId(id)
+                    .winningBidderId(auction.getWinnerId())
+                    .winningAmount(auction.getCurrentPrice())
+                    .reserveMet(reserveMet)
+                    .clearedAt(LocalDateTime.now())
+                    .clearanceStatus(hasWinner ? "CLEARED_LOCAL" : "NO_BIDS")
+                    .message(hasWinner ? "Local clearance fallback" : "No bids placed")
+                    .build();
+        }
+
+        Long winnerId = clearanceResult.getWinningBidderId() != null
+                ? clearanceResult.getWinningBidderId()
+                : auction.getWinnerId();
+        BigDecimal winningAmount = clearanceResult.getWinningAmount() != null
+                && clearanceResult.getWinningAmount().compareTo(BigDecimal.ZERO) > 0
+                ? clearanceResult.getWinningAmount()
+                : auction.getCurrentPrice();
+
+        boolean shouldSettle = winnerId != null && (clearanceResult.isReserveMet() || forceSettleIfHasBids);
+        if (shouldSettle && winningAmount != null && winningAmount.compareTo(BigDecimal.ZERO) > 0) {
+            auction.setWinnerId(winnerId);
+            auction.setCurrentPrice(winningAmount);
+
+            if (paymentClient != null) {
+                try {
+                    PaymentSettlementRequest settlementRequest = PaymentSettlementRequest.builder()
+                            .auctionId(id)
+                            .sellerId(auction.getSellerId())
+                            .buyerId(winnerId)
+                            .amount(winningAmount)
+                            .build();
+
+                    PaymentSettlementResponse paymentResponse = paymentClient.processSettlement(settlementRequest);
+                    log.info("Auction ID {} settled successfully with payment tx: {}", id,
+                            paymentResponse != null ? paymentResponse.getTransactionId() : "N/A");
+                } catch (Exception e) {
+                    log.error("Payment settlement failed for auction ID {}: {}", id, e.getMessage());
+                }
+            }
+        } else {
+            log.info("Auction ID {} closed without settling payment (winner={}, reserveMet={})",
+                    id, winnerId, clearanceResult.isReserveMet());
+        }
+
+        return clearanceResult;
     }
 
     @Override
@@ -538,6 +577,7 @@ public class AuctionServiceImpl implements AuctionService {
                 .minimumIncrement(a.getMinimumIncrement())
                 .reservePrice(a.getReservePrice())
                 .winnerId(a.getWinnerId())
+                .winnerName(resolveSellerName(a.getWinnerId()))
                 .sellerId(a.getSellerId())
                 .sellerName(resolveSellerName(a.getSellerId()))
                 .status(a.getStatus())

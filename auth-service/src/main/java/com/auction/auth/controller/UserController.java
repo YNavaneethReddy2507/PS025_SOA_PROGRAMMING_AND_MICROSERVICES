@@ -14,6 +14,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping({"/api/users", "/api/v1/users"})
 public class UserController {
@@ -31,6 +33,17 @@ public class UserController {
 
     public UserController(AuthService authService) {
         this(authService, null);
+    }
+
+    @GetMapping
+    public ResponseEntity<List<UserResponse>> getAllUsers(
+            @RequestHeader(value = "X-User-Role", required = false) String headerRole,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader) {
+        String role = resolveUserRole(headerRole, authHeader);
+        if (!"ADMIN".equalsIgnoreCase(role) && !"ROLE_ADMIN".equalsIgnoreCase(role)) {
+            throw new InvalidCredentialsException("Administrator access required");
+        }
+        return ResponseEntity.ok(authService.getAllUsers());
     }
 
     @GetMapping("/me")
@@ -84,5 +97,19 @@ public class UserController {
             }
         }
         throw new InvalidCredentialsException("User identity missing or invalid in request");
+    }
+
+    private String resolveUserRole(String headerRole, String authHeader) {
+        if (authHeader != null && authHeader.startsWith("Bearer ") && jwtTokenProvider != null) {
+            String token = authHeader.substring(7);
+            if (jwtTokenProvider.validateToken(token)) {
+                Claims claims = jwtTokenProvider.extractAllClaims(token);
+                Object roleClaim = claims.get("role");
+                if (roleClaim != null) {
+                    return roleClaim.toString();
+                }
+            }
+        }
+        return headerRole != null ? headerRole : "";
     }
 }

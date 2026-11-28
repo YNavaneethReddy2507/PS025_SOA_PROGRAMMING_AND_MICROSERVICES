@@ -21,7 +21,7 @@ public class AuctionExpirationScheduler {
      * Periodically inspect active auctions whose end time has passed,
      * deterministically close them, compute winning clearance, and trigger payment settlement.
      */
-    @Scheduled(fixedDelayString = "${auction.expiration-check-interval-ms:10000}")
+    @Scheduled(fixedDelayString = "${auction.expiration-check-interval-ms:3000}")
     public void scanAndCloseExpiredAuctions() {
         try {
             auctionService.checkAndCloseExpiredAuctions();

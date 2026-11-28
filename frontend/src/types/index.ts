@@ -21,10 +21,11 @@ export interface AuctionItem {
   minimumIncrement?: number;
   sellerId: number;
   sellerName?: string;
-  status: 'UPCOMING' | 'ACTIVE' | 'CLOSED' | 'CANCELLED';
+  status: 'UPCOMING' | 'SCHEDULED' | 'ACTIVE' | 'CLOSED' | 'CANCELLED';
   startTime: string;
   endTime: string;
   winnerId?: number;
+  winnerName?: string;
   winningBidAmount?: number;
   imageUrl?: string;
   bidCount?: number;
@@ -51,10 +52,41 @@ export interface Wallet {
 
 export interface PaymentTransaction {
   id: number;
-  auctionId: number;
-  buyerId: number;
-  sellerId: number;
+  transactionId?: string;
+  auctionId?: number;
+  buyerId?: number;
+  sellerId?: number;
   amount: number;
+  platformFee?: number;
+  netSellerPayout?: number;
   status: string;
+  type?: 'SETTLEMENT' | 'DEPOSIT' | 'WITHDRAWAL' | 'REFUND';
+  remarks?: string;
   createdAt: string;
+}
+
+export interface Coupon {
+  id: number;
+  code: string;
+  description?: string;
+  discountType: 'PERCENTAGE' | 'FIXED';
+  discountValue: number;
+  maxDiscountAmount?: number | null;
+  minOrderAmount?: number | null;
+  maxUses?: number | null;
+  usedCount: number;
+  active: boolean;
+  expiresAt?: string | null;
+  createdAt?: string;
+}
+
+export interface CouponApplication {
+  valid: boolean;
+  code: string;
+  discountType: 'PERCENTAGE' | 'FIXED';
+  discountValue: number;
+  originalAmount: number;
+  discountAmount: number;
+  finalAmount: number;
+  message: string;
 }

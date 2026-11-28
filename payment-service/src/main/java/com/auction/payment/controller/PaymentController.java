@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @RestController
@@ -152,6 +153,68 @@ public class PaymentController {
             throw new AccessDeniedException("You are not authorized to view transactions for user ID: " + userId);
         }
         List<TransactionResponse> response = paymentService.getTransactionsByUserId(userId);
+        return ResponseEntity.ok(response);
+    }
+
+    // --- Coupon Management & Buyer Application Endpoints ---
+
+    @PostMapping("/coupons")
+    public ResponseEntity<CouponResponse> createCoupon(
+            @Valid @RequestBody CreateCouponRequest request,
+            @RequestHeader(value = "X-User-Role", required = false) String headerRole,
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        String callerRole = resolveUserRole(headerRole, authHeader);
+        return ResponseEntity.status(HttpStatus.CREATED).body(paymentService.createCoupon(request, callerRole));
+    }
+
+    @GetMapping("/coupons")
+    public ResponseEntity<List<CouponResponse>> listCoupons(
+            @RequestParam(value = "activeOnly", defaultValue = "false") boolean activeOnly) {
+        return ResponseEntity.ok(paymentService.getAllCoupons(activeOnly));
+    }
+
+    @PutMapping("/coupons/{id}/toggle")
+    public ResponseEntity<CouponResponse> toggleCouponStatus(
+            @PathVariable("id") Long id,
+            @RequestParam(value = "active", required = false) Boolean active,
+            @RequestHeader(value = "X-User-Role", required = false) String headerRole,
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        String callerRole = resolveUserRole(headerRole, authHeader);
+        return ResponseEntity.ok(paymentService.toggleCouponStatus(id, active, callerRole));
+    }
+
+    @DeleteMapping("/coupons/{id}")
+    public ResponseEntity<Void> deleteCoupon(
+            @PathVariable("id") Long id,
+            @RequestHeader(value = "X-User-Role", required = false) String headerRole,
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        String callerRole = resolveUserRole(headerRole, authHeader);
+        paymentService.deleteCoupon(id, callerRole);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/coupons/apply")
+    public ResponseEntity<CouponApplicationResponse> applyCoupon(
+            @Valid @RequestBody ApplyCouponRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        Long buyerId = resolveUserIdStrict(headerUserId, authHeader);
+        CouponApplicationResponse response = paymentService.applyCouponToAuction(
+                request.getAuctionId(), buyerId, request.getCode(), request.getAmount());
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/coupons/applied/{auctionId}")
+    public ResponseEntity<CouponApplicationResponse> getAppliedCoupon(
+            @PathVariable("auctionId") Long auctionId,
+            @RequestParam(value = "amount", required = false) BigDecimal amount,
+            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        Long buyerId = resolveUserIdOptional(headerUserId, authHeader);
+        CouponApplicationResponse response = paymentService.getAppliedCoupon(auctionId, buyerId, amount);
+        if (response == null) {
+            return ResponseEntity.noContent().build();
+        }
         return ResponseEntity.ok(response);
     }
 

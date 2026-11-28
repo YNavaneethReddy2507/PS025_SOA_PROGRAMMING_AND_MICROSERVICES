@@ -22,6 +22,15 @@ export const LoginPage: React.FC = () => {
     const success = await login(usernameOrEmail, password);
     setLoading(false);
     if (success) {
+      try {
+        const stored = JSON.parse(localStorage.getItem('user') || '{}');
+        if (stored?.role === 'ADMIN') {
+          navigate('/admin');
+          return;
+        }
+      } catch {
+        // fallback to dashboard
+      }
       navigate('/dashboard');
     } else {
       setError('Invalid username/email or password.');
@@ -60,7 +69,7 @@ export const LoginPage: React.FC = () => {
               required
               value={usernameOrEmail}
               onChange={(e) => setUsernameOrEmail(e.target.value)}
-              placeholder="e.g. NavaneethReddy or Hemanth"
+              placeholder="e.g. Username (or) email"
               className="w-full px-4 py-3 rounded-sm bg-cream border border-neutral-300 text-black placeholder:text-neutral-500 text-sm focus:outline-none focus:border-gold transition-colors"
             />
           </div>
