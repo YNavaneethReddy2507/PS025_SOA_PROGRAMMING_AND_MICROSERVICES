@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "ps025-master-engine-collection",
     "name": "PS025 - Distributed Auction Engine (Complete Microservices)",
-    "description": "Complete Postman collection covering all 6 microservices via API Gateway (Port 8080): Eureka Registry, Auth, Wallet & Payments, Auction Lifecycle, and Real-Time Distributed Bidding.",
+    "description": "Complete Postman collection preconfigured with Admin (Navaneeth Reddy, Hemanth), Buyer 1, and Seller 1 accounts via API Gateway (Port 8080).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -17,37 +17,37 @@
       "type": "string"
     },
     {
-      "key": "sellerToken",
+      "key": "adminNavaneethToken",
       "value": "",
       "type": "string"
     },
     {
-      "key": "buyerToken",
+      "key": "adminHemanthToken",
       "value": "",
       "type": "string"
     },
     {
-      "key": "sellerId",
+      "key": "buyer1Token",
       "value": "",
       "type": "string"
     },
     {
-      "key": "buyerId",
+      "key": "seller1Token",
       "value": "",
       "type": "string"
     },
     {
       "key": "auctionId",
-      "value": "1",
+      "value": "2",
       "type": "string"
     }
   ],
   "item": [
     {
-      "name": "00 - Service Health & Eureka Registry",
+      "name": "00 - Service Health & Registry",
       "item": [
         {
-          "name": "01. Eureka Apps Registry",
+          "name": "01. Eureka Service Registry",
           "request": {
             "method": "GET",
             "header": [
@@ -77,10 +77,10 @@
       ]
     },
     {
-      "name": "01 - Authentication Service (Port 8080 -> 8081)",
+      "name": "01 - Authentication (Admins, Buyer 1, Seller 1)",
       "item": [
         {
-          "name": "01. Register Seller",
+          "name": "01. Login Admin (Navaneeth Reddy)",
           "event": [
             {
               "listen": "test",
@@ -88,8 +88,7 @@
                 "exec": [
                   "var jsonData = pm.response.json();",
                   "if (jsonData.token) {",
-                  "    pm.collectionVariables.set('sellerToken', jsonData.token);",
-                  "    pm.collectionVariables.set('sellerId', jsonData.userId);",
+                  "    pm.collectionVariables.set('adminNavaneethToken', jsonData.token);",
                   "}"
                 ],
                 "type": "text/javascript"
@@ -106,78 +105,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"seller_{{$timestamp}}\",\n  \"email\": \"seller_{{$timestamp}}@auction.com\",\n  \"password\": \"SecurePass123!\",\n  \"role\": \"SELLER\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/auth/register",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "register"]
-            }
-          }
-        },
-        {
-          "name": "02. Register Buyer",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "var jsonData = pm.response.json();",
-                  "if (jsonData.token) {",
-                  "    pm.collectionVariables.set('buyerToken', jsonData.token);",
-                  "    pm.collectionVariables.set('buyerId', jsonData.userId);",
-                  "}"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"username\": \"buyer_{{$timestamp}}\",\n  \"email\": \"buyer_{{$timestamp}}@auction.com\",\n  \"password\": \"SecurePass123!\",\n  \"role\": \"BUYER\"\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/auth/register",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "auth", "register"]
-            }
-          }
-        },
-        {
-          "name": "03. Login with Username / Email",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "var jsonData = pm.response.json();",
-                  "if (jsonData.token) {",
-                  "    pm.collectionVariables.set('buyerToken', jsonData.token);",
-                  "}"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"usernameOrEmail\": \"alice_buyer\",\n  \"password\": \"SecurePassword123!\"\n}"
+              "raw": "{\n  \"usernameOrEmail\": \"Navaneeth Reddy\",\n  \"password\": \"Password123!\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/auth/login",
@@ -187,13 +115,135 @@
           }
         },
         {
-          "name": "04. Get Current User Info (/api/users/me)",
+          "name": "02. Login Admin (Hemanth)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.token) {",
+                  "    pm.collectionVariables.set('adminHemanthToken', jsonData.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usernameOrEmail\": \"Hemanth\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "03. Login Buyer 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.token) {",
+                  "    pm.collectionVariables.set('buyer1Token', jsonData.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usernameOrEmail\": \"buyer 1\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "04. Login Seller 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.token) {",
+                  "    pm.collectionVariables.set('seller1Token', jsonData.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usernameOrEmail\": \"seller 1\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "05. Verify Buyer 1 Profile (/api/users/me)",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{buyerToken}}"
+                "value": "Bearer {{buyer1Token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "me"]
+            }
+          }
+        },
+        {
+          "name": "06. Verify Admin (Navaneeth Reddy) Profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminNavaneethToken}}"
               }
             ],
             "url": {
@@ -206,58 +256,16 @@
       ]
     },
     {
-      "name": "02 - Payment & Wallet Service (Port 8080 -> 8084)",
+      "name": "02 - Buyer 1 Wallet & Payments",
       "item": [
         {
-          "name": "01. Initialize Buyer Wallet",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{buyerToken}}"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/payments/wallet/init",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "payments", "wallet", "init"]
-            }
-          }
-        },
-        {
-          "name": "02. Deposit Funds into Wallet",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{buyerToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"amount\": 5000.00\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/payments/wallet/deposit",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "payments", "wallet", "deposit"]
-            }
-          }
-        },
-        {
-          "name": "03. Get Wallet Balance",
+          "name": "01. Get Buyer 1 Wallet Balance",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{buyerToken}}"
+                "value": "Bearer {{buyer1Token}}"
               }
             ],
             "url": {
@@ -268,13 +276,38 @@
           }
         },
         {
-          "name": "04. Get User Transaction History",
+          "name": "02. Deposit Funds into Buyer 1 Wallet",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer1Token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 2500.00\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/payments/wallet/deposit",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "payments", "wallet", "deposit"]
+            }
+          }
+        },
+        {
+          "name": "03. Get Buyer 1 Transactions",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{buyerToken}}"
+                "value": "Bearer {{buyer1Token}}"
               }
             ],
             "url": {
@@ -287,10 +320,10 @@
       ]
     },
     {
-      "name": "03 - Auction Service (Port 8080 -> 8082)",
+      "name": "03 - Seller 1 Auctions",
       "item": [
         {
-          "name": "01. Create Auction (Seller)",
+          "name": "01. Create New Auction (Seller 1)",
           "event": [
             {
               "listen": "test",
@@ -310,7 +343,7 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{sellerToken}}"
+                "value": "Bearer {{seller1Token}}"
               },
               {
                 "key": "Content-Type",
@@ -319,7 +352,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Vintage Chronograph Watch\",\n  \"description\": \"Certified automatic timepiece with sapphire crystal.\",\n  \"category\": \"Watches\",\n  \"startingPrice\": 100.00,\n  \"reservePrice\": 150.00,\n  \"minimumIncrement\": 10.00,\n  \"startTime\": \"2026-11-28T18:00:00\",\n  \"endTime\": \"2026-11-28T22:00:00\"\n}"
+              "raw": "{\n  \"title\": \"Sony PlayStation 5 Pro\",\n  \"description\": \"Brand new sealed in box with extra dualsense controller.\",\n  \"category\": \"Gaming\",\n  \"startingPrice\": 700.00,\n  \"reservePrice\": 900.00,\n  \"minimumIncrement\": 25.00,\n  \"startTime\": \"2026-11-28T18:00:00\",\n  \"endTime\": \"2026-11-28T23:59:59\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/auctions",
@@ -329,13 +362,13 @@
           }
         },
         {
-          "name": "02. Start Auction (Seller)",
+          "name": "02. Start Auction (Seller 1)",
           "request": {
             "method": "POST",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{sellerToken}}"
+                "value": "Bearer {{seller1Token}}"
               }
             ],
             "url": {
@@ -346,7 +379,7 @@
           }
         },
         {
-          "name": "03. List All Active Auctions",
+          "name": "03. List All Live Auctions",
           "request": {
             "method": "GET",
             "header": [],
@@ -358,7 +391,7 @@
           }
         },
         {
-          "name": "04. Get Auction By ID",
+          "name": "04. Get Auction Details",
           "request": {
             "method": "GET",
             "header": [],
@@ -372,16 +405,16 @@
       ]
     },
     {
-      "name": "04 - Distributed Bidding Service (Port 8080 -> 8083)",
+      "name": "04 - Distributed Bidding (Buyer 1)",
       "item": [
         {
-          "name": "01. Place Bid on Auction (Buyer)",
+          "name": "01. Place Bid on Auction (Buyer 1)",
           "request": {
             "method": "POST",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{buyerToken}}"
+                "value": "Bearer {{buyer1Token}}"
               },
               {
                 "key": "Content-Type",
@@ -390,7 +423,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"auctionId\": {{auctionId}},\n  \"bidAmount\": 130.00\n}"
+              "raw": "{\n  \"auctionId\": {{auctionId}},\n  \"bidAmount\": 51000.00\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/api/bids",
@@ -400,38 +433,13 @@
           }
         },
         {
-          "name": "02. Place Higher Bid (Buyer)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{buyerToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"auctionId\": {{auctionId}},\n  \"bidAmount\": 160.00\n}"
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/bids",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "bids"]
-            }
-          }
-        },
-        {
-          "name": "03. Get Highest Bid for Auction",
+          "name": "02. Get Highest Bid for Auction",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{buyerToken}}"
+                "value": "Bearer {{buyer1Token}}"
               }
             ],
             "url": {
@@ -442,13 +450,13 @@
           }
         },
         {
-          "name": "04. Get Bid History for Auction",
+          "name": "03. Get Bid History for Auction",
           "request": {
             "method": "GET",
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{buyerToken}}"
+                "value": "Bearer {{buyer1Token}}"
               }
             ],
             "url": {
