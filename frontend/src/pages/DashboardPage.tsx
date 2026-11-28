@@ -20,12 +20,12 @@ export const DashboardPage: React.FC = () => {
     // Fetch user bids
     api.get(`/bids/bidder/${user.id}`).then((res) => {
       if (Array.isArray(res.data)) setUserBids(res.data);
-    }).catch(() => {});
+    }).catch(() => { });
 
     // Fetch user auctions
     api.get(`/auctions/seller/${user.id}`).then((res) => {
       if (Array.isArray(res.data)) setUserAuctions(res.data);
-    }).catch(() => {});
+    }).catch(() => { });
   }, [user]);
 
   const handleDeposit = async (e: React.FormEvent) => {
@@ -63,7 +63,7 @@ export const DashboardPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-background py-10 px-6">
       <div className="max-w-7xl mx-auto space-y-8">
-        
+
         {/* Welcome Bar */}
         <div className="bg-surface rounded-md border border-border p-6 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
           <div className="flex items-center gap-4">
@@ -88,27 +88,24 @@ export const DashboardPage: React.FC = () => {
         <div className="flex items-center gap-2 border-b border-border pb-2 text-sm font-medium">
           <button
             onClick={() => setActiveTab('wallet')}
-            className={`px-4 py-2 rounded-md transition-colors flex items-center gap-2 ${
-              activeTab === 'wallet' ? 'bg-cherry text-ivory font-semibold' : 'text-muted hover:text-foreground'
-            }`}
+            className={`px-4 py-2 rounded-md transition-colors flex items-center gap-2 ${activeTab === 'wallet' ? 'bg-cherry text-ivory font-semibold' : 'text-muted hover:text-foreground'
+              }`}
           >
             <Wallet className="w-4 h-4" />
             Wallet & Deposit
           </button>
           <button
             onClick={() => setActiveTab('bids')}
-            className={`px-4 py-2 rounded-md transition-colors flex items-center gap-2 ${
-              activeTab === 'bids' ? 'bg-cherry text-ivory font-semibold' : 'text-muted hover:text-foreground'
-            }`}
+            className={`px-4 py-2 rounded-md transition-colors flex items-center gap-2 ${activeTab === 'bids' ? 'bg-cherry text-ivory font-semibold' : 'text-muted hover:text-foreground'
+              }`}
           >
             <TrendingUp className="w-4 h-4" />
             My Bids ({userBids.length})
           </button>
           <button
             onClick={() => setActiveTab('auctions')}
-            className={`px-4 py-2 rounded-md transition-colors flex items-center gap-2 ${
-              activeTab === 'auctions' ? 'bg-cherry text-ivory font-semibold' : 'text-muted hover:text-foreground'
-            }`}
+            className={`px-4 py-2 rounded-md transition-colors flex items-center gap-2 ${activeTab === 'auctions' ? 'bg-cherry text-ivory font-semibold' : 'text-muted hover:text-foreground'
+              }`}
           >
             <Award className="w-4 h-4" />
             My Listed Auctions ({userAuctions.length})
@@ -257,9 +254,8 @@ export const DashboardPage: React.FC = () => {
                         <td className="py-2.5 text-muted">{a.category}</td>
                         <td className="py-2.5 font-mono font-bold text-cherry">${(a.currentHighestBid || a.startingPrice).toFixed(2)}</td>
                         <td className="py-2.5">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-medium border ${
-                            a.status === 'ACTIVE' ? 'bg-cherry-50 text-cherry border-cherry-100 font-bold' : 'bg-background text-muted border-border'
-                          }`}>
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-medium border ${a.status === 'ACTIVE' ? 'bg-cherry-50 text-cherry border-cherry-100 font-bold' : 'bg-background text-muted border-border'
+                            }`}>
                             {a.status}
                           </span>
                         </td>

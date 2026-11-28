@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import api from '../api/client';
 import type { AuctionItem } from '../types';
 import { AuctionCard } from '../components/AuctionCard';
-import { Search, Filter, RefreshCw } from 'lucide-react';
+import { Search, Filter, RefreshCw, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Button, Skeleton, Card } from '../components/ui';
 
 export const AuctionsPage: React.FC = () => {
   const [auctions, setAuctions] = useState<AuctionItem[]>([]);
@@ -12,7 +13,7 @@ export const AuctionsPage: React.FC = () => {
   const [category, setCategory] = useState('ALL');
   const [status, setStatus] = useState('ALL');
 
-  const categories = ['ALL', 'Electronics', 'Vehicles', 'Hardware', 'Watches', 'Art', 'Other'];
+  const categories = ['ALL', 'Luxury', 'Watches', 'Fashion', 'Electronics', 'Vehicles', 'Art', 'Other'];
 
   const fetchAuctions = async () => {
     setLoading(true);
@@ -43,42 +44,48 @@ export const AuctionsPage: React.FC = () => {
   });
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-7xl mx-auto px-6 py-12">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 pb-6 border-b border-border">
+    <main className="min-h-[calc(100vh-3.5rem)] bg-background">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+        
+        {/* Page Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border">
           <div>
-            <h1 className="text-2xl font-bold text-foreground">Explore Auctions</h1>
-            <p className="text-sm text-muted mt-1">Discover, bid, and win from active listings in our distributed marketplace.</p>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">Explore Auctions</h1>
+            <p className="text-sm text-muted mt-1 leading-relaxed">
+              Discover, bid, and win from active listings in our distributed marketplace.
+            </p>
           </div>
-          <button
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={fetchAuctions}
-            className="self-start md:self-auto flex items-center gap-2 px-3.5 py-2 rounded-md bg-surface border border-border text-xs font-medium text-foreground hover:bg-background transition-opacity"
+            isLoading={loading}
+            className="self-start sm:self-auto"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh Listings
-          </button>
+            <RefreshCw className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
+            Refresh
+          </Button>
         </div>
 
         {/* Filter and Search Bar */}
-        <div className="bg-surface border border-border rounded-md p-4 mb-8 space-y-4">
-          <div className="flex flex-col md:flex-row gap-4">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
+        <Card className="p-4 shadow-none space-y-4">
+          <div className="flex flex-col md:flex-row gap-4 items-center">
+            <div className="relative flex-1 w-full">
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
               <input
                 type="text"
                 placeholder="Search by title, description, or keyword..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 rounded-md bg-background border border-border text-foreground placeholder-muted text-sm focus:outline-none focus:border-foreground"
+                className="w-full pl-10 pr-4 py-2 rounded-lg bg-background border border-border text-foreground placeholder:text-muted text-sm focus:outline-none focus:border-cherry focus:ring-2 focus:ring-cherry/20 transition-colors"
               />
             </div>
 
-            <div className="flex gap-2">
+            <div className="w-full md:w-auto">
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
-                className="px-3 py-2 rounded-md bg-background border border-border text-foreground text-sm focus:outline-none focus:border-foreground"
+                className="w-full md:w-auto px-3.5 py-2 rounded-lg bg-background border border-border text-foreground text-sm focus:outline-none focus:border-cherry focus:ring-2 focus:ring-cherry/20 transition-colors"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="ACTIVE">Live Only</option>
@@ -90,43 +97,57 @@ export const AuctionsPage: React.FC = () => {
           {/* Category Pills */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
             <span className="text-muted font-medium flex items-center gap-1 shrink-0">
-              <Filter className="w-3.5 h-3.5" /> Category:
+              <Filter className="w-3.5 h-3.5" aria-hidden="true" /> Category:
             </span>
             {categories.map((cat) => (
               <button
                 key={cat}
                 onClick={() => setCategory(cat)}
-                className={`px-3 py-1 rounded-md shrink-0 font-medium border transition-opacity ${
+                className={`px-3 py-1 rounded-md shrink-0 font-medium border transition-colors ${
                   category === cat
-                    ? 'bg-foreground text-background border-foreground font-semibold'
-                    : 'bg-background hover:bg-surface text-muted border-border'
+                    ? 'bg-cherry text-ivory border-cherry font-semibold'
+                    : 'bg-background hover:bg-surface text-muted border-border hover:text-foreground'
                 }`}
               >
                 {cat}
               </button>
             ))}
           </div>
-        </div>
+        </Card>
 
-        {/* Auctions Grid */}
+        {/* Loading Skeleton States */}
         {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-64 rounded-md bg-surface border border-border animate-pulse"></div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="border border-border rounded-lg p-4 space-y-4 bg-surface">
+                <Skeleton className="h-44 w-full rounded-md" />
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-3 w-1/2" />
+                <div className="flex justify-between items-center pt-2">
+                  <Skeleton className="h-6 w-20" />
+                  <Skeleton className="h-8 w-24 rounded-md" />
+                </div>
+              </div>
             ))}
           </div>
         ) : filteredAuctions.length === 0 ? (
-          <div className="p-16 text-center rounded-md bg-surface border border-border">
-            <p className="text-muted text-base font-medium">No auctions listed at the moment.</p>
-            <p className="text-xs text-muted mt-1">Backend data has been cleaned. Create the first listing!</p>
-            <Link
-              to="/create-auction"
-              className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-accent text-white text-xs font-medium hover:opacity-90 transition-opacity"
-            >
-              Create Auction Listing
-            </Link>
-          </div>
+          /* Empty State */
+          <Card className="p-16 text-center space-y-3">
+            <p className="text-foreground text-base font-medium">No auctions listed at the moment.</p>
+            <p className="text-xs text-muted max-w-sm mx-auto">
+              Backend data has been cleaned. Publish the first auction listing to start competitive real-time bidding.
+            </p>
+            <div className="pt-2">
+              <Link to="/create-auction" tabIndex={-1}>
+                <Button size="md" className="gap-2">
+                  <Plus className="w-4 h-4 text-ivory" aria-hidden="true" />
+                  Create Auction Listing
+                </Button>
+              </Link>
+            </div>
+          </Card>
         ) : (
+          /* Auctions Grid */
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredAuctions.map((item) => (
               <AuctionCard key={item.id} auction={item} />
@@ -134,6 +155,6 @@ export const AuctionsPage: React.FC = () => {
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 };
