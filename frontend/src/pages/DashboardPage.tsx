@@ -18,7 +18,7 @@ export const DashboardPage: React.FC = () => {
     if (!user) return;
 
     // Fetch user bids
-    api.get(`/bids/user/${user.id}`).then((res) => {
+    api.get(`/bids/bidder/${user.id}`).then((res) => {
       if (Array.isArray(res.data)) setUserBids(res.data);
     }).catch(() => {});
 
@@ -36,9 +36,7 @@ export const DashboardPage: React.FC = () => {
 
     setLoadingDeposit(true);
     try {
-      await api.post('/payments/wallet/deposit', null, {
-        params: { userId: user.id, amount: amt }
-      });
+      await api.post('/payments/wallet/deposit', { amount: amt });
       setDepositSuccess(true);
       await refreshWallet();
       setTimeout(() => setDepositSuccess(false), 3000);

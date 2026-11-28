@@ -54,7 +54,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = async (usernameOrEmail: string, password: string): Promise<boolean> => {
     try {
-      const res = await api.post('/auth/login', { usernameOrEmail, password });
+      const res = await api.post('/auth/login', {
+        usernameOrEmail: usernameOrEmail.trim(),
+        username: usernameOrEmail.trim(),
+        email: usernameOrEmail.trim(),
+        password,
+      });
       const data = res.data;
       const authToken = data.token || data.accessToken;
       const loggedUser: User = {

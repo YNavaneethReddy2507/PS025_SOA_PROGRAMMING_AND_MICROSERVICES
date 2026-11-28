@@ -53,7 +53,7 @@ export const LoginPage: React.FC = () => {
               type="text"
               value={usernameOrEmail}
               onChange={(e) => setUsernameOrEmail(e.target.value)}
-              placeholder="e.g. buyer 1 or buyer1@auction.com"
+              placeholder="Username (or) Mail-ID"
               className="w-full px-4 py-3 rounded-xl bg-navy-900 border border-navy-700 text-white text-sm focus:outline-none focus:border-electric-500"
             />
           </div>

@@ -52,7 +52,7 @@ export const AuctionDetailPage: React.FC = () => {
 
     // Connect to WebSocket via API Gateway ws://localhost:8080/ws/bids or SockJS
     const stompClient = new Client({
-      webSocketFactory: () => new SockJS('http://localhost:8080/ws/bids'),
+      webSocketFactory: () => new SockJS('/ws/bids'),
       reconnectDelay: 5000,
       debug: () => {},
       onConnect: () => {
