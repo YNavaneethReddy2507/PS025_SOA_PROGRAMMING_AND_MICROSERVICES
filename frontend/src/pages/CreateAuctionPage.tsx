@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { PlusCircle, AlertCircle, CheckCircle, ArrowRight } from 'lucide-react';
+import { Upload, AlertCircle, CheckCircle, ArrowRight, ArrowLeft, Image as ImageIcon, X } from 'lucide-react';
 
 export const CreateAuctionPage: React.FC = () => {
   const { user } = useAuth();
@@ -14,16 +14,57 @@ export const CreateAuctionPage: React.FC = () => {
   const [startingPrice, setStartingPrice] = useState('100.00');
   const [minIncrement, setMinIncrement] = useState('5.00');
   const [durationMinutes, setDurationMinutes] = useState('60');
+  
+  // Mandatory Image Input state
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageUrl, setImageUrl] = useState('');
+  const [imageInputMode, setImageInputMode] = useState<'upload' | 'url'>('upload');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
+  // Handle local file selection
+  const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setError('Please select a valid image file (PNG, JPG, WebP).');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Image size exceeds maximum limit of 5MB.');
+      return;
+    }
+
+    setError(null);
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = reader.result as string;
+      setImagePreview(result);
+      setImageUrl(result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const clearImage = () => {
+    setImagePreview(null);
+    setImageUrl('');
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
-      setError("Please login to create an auction.");
+      setError("Please sign in to publish an auction listing.");
+      return;
+    }
+
+    // Strict validation: Image is required
+    const finalImage = imageInputMode === 'upload' ? imagePreview : imageUrl.trim();
+    if (!finalImage) {
+      setError("An item image is strictly required to create an auction listing.");
       return;
     }
 
@@ -35,23 +76,23 @@ export const CreateAuctionPage: React.FC = () => {
 
     try {
       const res = await api.post('/auctions', {
-        title,
-        description,
+        title: title.trim(),
+        description: description.trim(),
         category,
         startingPrice: parseFloat(startingPrice),
         minIncrement: parseFloat(minIncrement),
         sellerId: user.id,
         startTime: start.toISOString(),
         endTime: end.toISOString(),
-        imageUrl: imageUrl || undefined,
+        imageUrl: finalImage,
       });
 
       setSuccess(true);
       setTimeout(() => {
         navigate(`/auctions/${res.data.id}`);
-      }, 1500);
+      }, 1200);
     } catch (err: any) {
-      const msg = err.response?.data?.message || err.response?.data || "Failed to create auction";
+      const msg = err.response?.data?.message || err.response?.data || "Failed to create auction listing";
       setError(typeof msg === 'string' ? msg : JSON.stringify(msg));
     } finally {
       setLoading(false);
@@ -59,140 +100,261 @@ export const CreateAuctionPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-12">
-      <div className="bg-navy-800 rounded-3xl border border-navy-700/80 p-8 shadow-2xl">
-        <div className="flex items-center gap-3 mb-8">
-          <div className="w-10 h-10 rounded-xl bg-electric-500/20 text-electric-500 flex items-center justify-center">
-            <PlusCircle className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-black text-white">Create New Auction Listing</h1>
-            <p className="text-xs text-slate-400">Publish an item to the distributed real-time marketplace</p>
-          </div>
+    <div className="min-h-screen bg-background py-16 px-6">
+      <div className="max-w-2xl mx-auto">
+        
+        {/* Navigation Link */}
+        <div className="mb-8">
+          <Link
+            to="/auctions"
+            className="inline-flex items-center gap-2 text-sm text-muted hover:text-foreground transition-opacity"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back to listings
+          </Link>
         </div>
 
-        {error && (
-          <div className="mb-6 p-3 rounded-xl bg-red-500/15 border border-red-500/40 text-red-400 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {success && (
-          <div className="mb-6 p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-xs flex items-center gap-2">
-            <CheckCircle className="w-4 h-4 shrink-0" />
-            <span>Auction created successfully! Navigating to listing...</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-6">
-          <div>
-            <label className="text-xs text-slate-300 font-semibold block mb-1.5">Item Title</label>
-            <input
-              type="text"
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Sony WH-1000XM5 Wireless Headphones"
-              className="w-full px-4 py-3 rounded-xl bg-navy-900 border border-navy-700 text-white text-sm focus:outline-none focus:border-electric-500"
-            />
+        {/* Card Container */}
+        <div className="bg-surface border border-border rounded-md p-8">
+          
+          <div className="mb-8 pb-6 border-b border-border">
+            <h1 className="text-2xl font-bold text-foreground">Create Auction Listing</h1>
+            <p className="text-sm text-muted mt-1">
+              Publish an item with verified metadata and mandatory item photography.
+            </p>
           </div>
 
-          <div>
-            <label className="text-xs text-slate-300 font-semibold block mb-1.5">Description</label>
-            <textarea
-              required
-              rows={4}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Describe condition, specifications, warranty, etc..."
-              className="w-full px-4 py-3 rounded-xl bg-navy-900 border border-navy-700 text-white text-sm focus:outline-none focus:border-electric-500"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="text-xs text-slate-300 font-semibold block mb-1.5">Category</label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl bg-navy-900 border border-navy-700 text-white text-sm focus:outline-none focus:border-electric-500"
-              >
-                <option value="Electronics">Electronics</option>
-                <option value="Vehicles">Vehicles</option>
-                <option value="Fashion">Fashion</option>
-                <option value="Collectibles">Collectibles</option>
-                <option value="Art">Art</option>
-                <option value="Furniture">Furniture</option>
-                <option value="Sports">Sports</option>
-                <option value="Other">Other</option>
-              </select>
+          {error && (
+            <div className="mb-6 p-4 rounded-md bg-background border border-red-300 text-red-600 text-sm flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
             </div>
+          )}
 
-            <div>
-              <label className="text-xs text-slate-300 font-semibold block mb-1.5">Duration</label>
-              <select
-                value={durationMinutes}
-                onChange={(e) => setDurationMinutes(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl bg-navy-900 border border-navy-700 text-white text-sm focus:outline-none focus:border-electric-500"
-              >
-                <option value="15">15 Minutes (Fast Test)</option>
-                <option value="60">1 Hour</option>
-                <option value="1440">24 Hours</option>
-                <option value="4320">3 Days</option>
-                <option value="10080">7 Days</option>
-              </select>
+          {success && (
+            <div className="mb-6 p-4 rounded-md bg-background border border-emerald-300 text-emerald-700 text-sm flex items-start gap-2.5">
+              <CheckCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>Listing created successfully. Navigating to auction page...</span>
             </div>
-          </div>
+          )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <form onSubmit={handleSubmit} className="space-y-6">
+            
+            {/* Title */}
             <div>
-              <label className="text-xs text-slate-300 font-semibold block mb-1.5">Starting Price ($)</label>
+              <label className="text-sm font-medium text-foreground block mb-2">
+                Item Title <span className="text-red-500">*</span>
+              </label>
               <input
-                type="number"
-                step="0.01"
-                min="0.01"
+                type="text"
                 required
-                value={startingPrice}
-                onChange={(e) => setStartingPrice(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl bg-navy-900 border border-navy-700 text-white text-sm focus:outline-none focus:border-electric-500"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Sony FX3 Full-Frame Cinema Camera"
+                className="w-full px-3.5 py-2.5 rounded-md bg-background border border-border text-foreground text-sm focus:outline-none focus:border-foreground"
               />
             </div>
 
+            {/* Description */}
             <div>
-              <label className="text-xs text-slate-300 font-semibold block mb-1.5">Minimum Bid Increment ($)</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0.01"
+              <label className="text-sm font-medium text-foreground block mb-2">
+                Description <span className="text-red-500">*</span>
+              </label>
+              <textarea
                 required
-                value={minIncrement}
-                onChange={(e) => setMinIncrement(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl bg-navy-900 border border-navy-700 text-white text-sm focus:outline-none focus:border-electric-500"
+                rows={4}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Include specifications, condition, serial number, and included accessories..."
+                className="w-full px-3.5 py-2.5 rounded-md bg-background border border-border text-foreground text-sm focus:outline-none focus:border-foreground"
               />
             </div>
-          </div>
 
-          <div>
-            <label className="text-xs text-slate-300 font-semibold block mb-1.5">Image URL (Optional)</label>
-            <input
-              type="url"
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              placeholder="https://images.unsplash.com/..."
-              className="w-full px-4 py-3 rounded-xl bg-navy-900 border border-navy-700 text-white text-sm focus:outline-none focus:border-electric-500"
-            />
-          </div>
+            {/* Mandatory Item Image Upload Feature */}
+            <div className="p-5 rounded-md bg-background border border-border space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                    <ImageIcon className="w-4 h-4 text-muted" />
+                    Item Image <span className="text-red-500">*</span>
+                  </span>
+                  <span className="text-xs text-muted block mt-0.5">
+                    Clear project/item photography is required for clearance.
+                  </span>
+                </div>
+                
+                {/* Switch between file upload and URL */}
+                <div className="flex border border-border rounded-md text-xs overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setImageInputMode('upload')}
+                    className={`px-3 py-1 font-medium transition-opacity ${
+                      imageInputMode === 'upload' ? 'bg-surface text-foreground font-semibold' : 'text-muted hover:text-foreground'
+                    }`}
+                  >
+                    Upload File
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setImageInputMode('url')}
+                    className={`px-3 py-1 font-medium transition-opacity ${
+                      imageInputMode === 'url' ? 'bg-surface text-foreground font-semibold' : 'text-muted hover:text-foreground'
+                    }`}
+                  >
+                    Image URL
+                  </button>
+                </div>
+              </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-4 rounded-xl bg-electric-500 hover:bg-electric-600 disabled:opacity-50 text-white font-bold text-sm shadow-xl shadow-electric-500/25 transition flex items-center justify-center gap-2"
-          >
-            {loading ? 'Publishing Listing...' : 'Publish Auction'}
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </form>
+              {/* Mode 1: File Upload */}
+              {imageInputMode === 'upload' ? (
+                <div>
+                  {imagePreview ? (
+                    <div className="relative border border-border rounded-md overflow-hidden bg-surface p-2 flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={imagePreview}
+                          alt="Preview"
+                          className="w-16 h-16 object-cover rounded-md border border-border"
+                        />
+                        <div className="text-xs">
+                          <span className="font-medium text-foreground block">Image Attached</span>
+                          <span className="text-muted">Ready for publication</span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={clearImage}
+                        className="p-1.5 rounded-md border border-border text-muted hover:text-foreground transition-opacity"
+                        title="Remove image"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="border border-dashed border-border rounded-md p-6 flex flex-col items-center justify-center cursor-pointer hover:border-muted transition-opacity bg-surface">
+                      <Upload className="w-6 h-6 text-muted mb-2" />
+                      <span className="text-sm font-medium text-foreground">Click to upload item image</span>
+                      <span className="text-xs text-muted mt-1">PNG, JPG, or WebP up to 5MB</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleImageFileChange}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
+                </div>
+              ) : (
+                /* Mode 2: Direct URL */
+                <div>
+                  <input
+                    type="url"
+                    value={imageUrl}
+                    onChange={(e) => {
+                      setImageUrl(e.target.value);
+                      setImagePreview(e.target.value);
+                    }}
+                    placeholder="https://example.com/item-photo.jpg"
+                    className="w-full px-3.5 py-2.5 rounded-md bg-surface border border-border text-foreground text-sm focus:outline-none focus:border-foreground"
+                  />
+                  {imagePreview && (
+                    <div className="mt-3 flex items-center gap-3 p-2 rounded-md border border-border bg-surface">
+                      <img
+                        src={imagePreview}
+                        alt="Preview"
+                        className="w-12 h-12 object-cover rounded-md border border-border"
+                        onError={() => setImagePreview(null)}
+                      />
+                      <span className="text-xs text-muted">Preview loaded from URL</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Category & Duration */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium text-foreground block mb-2">Category</label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-md bg-background border border-border text-foreground text-sm focus:outline-none focus:border-foreground"
+                >
+                  <option value="Electronics">Electronics</option>
+                  <option value="Vehicles">Vehicles</option>
+                  <option value="Hardware">Hardware & Machinery</option>
+                  <option value="Watches">Watches & Collectibles</option>
+                  <option value="Art">Art & Antiques</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-foreground block mb-2">Duration</label>
+                <select
+                  value={durationMinutes}
+                  onChange={(e) => setDurationMinutes(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-md bg-background border border-border text-foreground text-sm focus:outline-none focus:border-foreground"
+                >
+                  <option value="15">15 Minutes (Fast Test)</option>
+                  <option value="60">1 Hour</option>
+                  <option value="1440">24 Hours</option>
+                  <option value="4320">3 Days</option>
+                  <option value="10080">7 Days</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Starting Price & Minimum Increment */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium text-foreground block mb-2">
+                  Starting Price ($) <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  value={startingPrice}
+                  onChange={(e) => setStartingPrice(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-md bg-background border border-border text-foreground text-sm focus:outline-none focus:border-foreground font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-foreground block mb-2">
+                  Minimum Bid Increment ($) <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  value={minIncrement}
+                  onChange={(e) => setMinIncrement(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-md bg-background border border-border text-foreground text-sm focus:outline-none focus:border-foreground font-mono"
+                />
+              </div>
+            </div>
+
+            {/* Submit */}
+            <div className="pt-4 border-t border-border">
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-3 rounded-md bg-accent text-white font-medium text-sm hover:opacity-90 disabled:opacity-50 transition-opacity flex items-center justify-center gap-2"
+              >
+                {loading ? 'Publishing Listing...' : 'Publish Auction Listing'}
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+
+          </form>
+
+        </div>
       </div>
     </div>
   );

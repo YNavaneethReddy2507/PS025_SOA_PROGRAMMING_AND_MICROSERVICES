@@ -14,7 +14,7 @@ export const LoginPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!usernameOrEmail || !password) {
-      setError('Please fill in all fields.');
+      setError('Please fill in all required fields.');
       return;
     }
     setError(null);
@@ -29,18 +29,19 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
-      <div className="max-w-md w-full bg-navy-800 rounded-3xl border border-navy-700/80 p-8 shadow-2xl">
-        <div className="text-center mb-8">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-electric-500 to-accent-purple flex items-center justify-center mx-auto mb-4 shadow-lg shadow-electric-500/25">
-            <Gavel className="w-6 h-6 text-white" />
+    <div className="min-h-[85vh] bg-background flex items-center justify-center px-4 py-12">
+      <div className="max-w-md w-full bg-surface rounded-md border border-border p-8">
+        
+        <div className="text-center mb-6">
+          <div className="w-10 h-10 rounded-md bg-accent flex items-center justify-center mx-auto mb-3 text-white">
+            <Gavel className="w-5 h-5" />
           </div>
-          <h2 className="text-2xl font-black text-white">Welcome Back</h2>
-          <p className="text-xs text-slate-400 mt-1">Sign in to your BidVelocity marketplace account</p>
+          <h2 className="text-xl font-bold text-foreground">Sign In to BidVelocity</h2>
+          <p className="text-xs text-muted mt-1">Access your account, bidding ledger, and digital wallet</p>
         </div>
 
         {error && (
-          <div className="mb-6 p-3 rounded-xl bg-red-500/15 border border-red-500/40 text-red-400 text-xs flex items-center gap-2">
+          <div className="mb-4 p-3 rounded-md bg-background border border-red-300 text-red-600 text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -48,40 +49,42 @@ export const LoginPage: React.FC = () => {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="text-xs text-slate-300 font-semibold block mb-1">Username or Email</label>
+            <label className="text-xs text-foreground font-medium block mb-1.5">Username or Email</label>
             <input
               type="text"
+              required
               value={usernameOrEmail}
               onChange={(e) => setUsernameOrEmail(e.target.value)}
-              placeholder="Username (or) Mail-ID"
-              className="w-full px-4 py-3 rounded-xl bg-navy-900 border border-navy-700 text-white text-sm focus:outline-none focus:border-electric-500"
+              placeholder="e.g. buyer 1 or buyer1@auction.com"
+              className="w-full px-3.5 py-2.5 rounded-md bg-background border border-border text-foreground text-sm focus:outline-none focus:border-foreground"
             />
           </div>
 
           <div>
-            <label className="text-xs text-slate-300 font-semibold block mb-1">Password</label>
+            <label className="text-xs text-foreground font-medium block mb-1.5">Password</label>
             <input
               type="password"
+              required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full px-4 py-3 rounded-xl bg-navy-900 border border-navy-700 text-white text-sm focus:outline-none focus:border-electric-500"
+              className="w-full px-3.5 py-2.5 rounded-md bg-background border border-border text-foreground text-sm focus:outline-none focus:border-foreground"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3.5 rounded-xl bg-electric-500 hover:bg-electric-600 disabled:opacity-50 text-white font-bold text-sm shadow-xl shadow-electric-500/25 transition flex items-center justify-center gap-2"
+            className="w-full py-2.5 rounded-md bg-accent text-white font-medium text-sm hover:opacity-90 disabled:opacity-50 transition-opacity flex items-center justify-center gap-2"
           >
             {loading ? 'Authenticating...' : 'Sign In'}
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
 
-        <div className="mt-8 border-t border-navy-700/60 pt-4 text-center text-xs text-slate-400">
+        <div className="mt-6 border-t border-border pt-4 text-center text-xs text-muted">
           Don't have an account?{' '}
-          <Link to="/register" className="text-electric-500 font-semibold hover:underline">
+          <Link to="/register" className="text-foreground font-medium hover:underline">
             Register now
           </Link>
         </div>

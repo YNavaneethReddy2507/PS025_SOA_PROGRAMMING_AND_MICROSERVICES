@@ -7,20 +7,29 @@ export default {
   theme: {
     extend: {
       colors: {
-        navy: {
-          900: '#0B132B',
-          800: '#1C2541',
-          700: '#3A506B',
-        },
-        electric: {
-          500: '#3A86FF',
-          600: '#2563EB',
-        },
-        accent: {
-          purple: '#8338EC',
-          emerald: '#10B981',
-          danger: '#EF4444',
-        }
+        background: 'var(--background)',
+        surface: 'var(--surface)',
+        border: 'var(--border)',
+        foreground: 'var(--foreground)',
+        muted: 'var(--muted)',
+        accent: 'var(--accent)',
+      },
+      borderRadius: {
+        DEFAULT: '8px',
+        sm: '6px',
+        md: '8px',
+        lg: '8px',
+        xl: '8px',
+      },
+      fontFamily: {
+        sans: ['Geist', 'sans-serif'],
+        mono: ['Geist Mono', 'monospace'],
+      },
+      transitionDuration: {
+        DEFAULT: '200ms',
+      },
+      transitionTimingFunction: {
+        DEFAULT: 'ease',
       }
     },
   },
