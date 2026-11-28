@@ -1,6 +1,7 @@
 package com.auction.bidding.service.impl;
 
 import com.auction.bidding.client.AuctionClient;
+import com.auction.bidding.client.PaymentClient;
 import com.auction.bidding.dto.*;
 import com.auction.bidding.entity.AuctionBidState;
 import com.auction.bidding.entity.Bid;
@@ -35,6 +36,7 @@ public class BiddingServiceImpl implements BiddingService {
     private final AuctionClient auctionClient;
     private final TransactionTemplate transactionTemplate;
     private final SimpMessagingTemplate messagingTemplate;
+    private final PaymentClient paymentClient;
 
     // Per-auction mutex lock to serialize simultaneous concurrent bids
     private final ConcurrentHashMap<Long, ReentrantLock> auctionLocks = new ConcurrentHashMap<>();
@@ -45,17 +47,19 @@ public class BiddingServiceImpl implements BiddingService {
             AuctionBidStateRepository stateRepository,
             AuctionClient auctionClient,
             @Autowired(required = false) PlatformTransactionManager transactionManager,
-            @Autowired(required = false) SimpMessagingTemplate messagingTemplate) {
+            @Autowired(required = false) SimpMessagingTemplate messagingTemplate,
+            @Autowired(required = false) PaymentClient paymentClient) {
         this.bidRepository = bidRepository;
         this.stateRepository = stateRepository;
         this.auctionClient = auctionClient;
         this.transactionTemplate = transactionManager != null ? new TransactionTemplate(transactionManager) : null;
         this.messagingTemplate = messagingTemplate;
+        this.paymentClient = paymentClient;
     }
 
     public BiddingServiceImpl(BidRepository bidRepository, AuctionBidStateRepository stateRepository,
             AuctionClient auctionClient) {
-        this(bidRepository, stateRepository, auctionClient, null, null);
+        this(bidRepository, stateRepository, auctionClient, null, null, null);
     }
 
     @Override
@@ -138,6 +142,27 @@ public class BiddingServiceImpl implements BiddingService {
                     auctionId, bidAmount, minRequiredBid);
             throw new SubThresholdBidException(String.format(
                     "Bid amount %s is below minimum required bid threshold %s", bidAmount, minRequiredBid));
+        }
+
+        // 6b. Verify bidder purse (wallet) balance >= bidAmount
+        if (paymentClient != null) {
+            WalletDto wallet;
+            try {
+                wallet = paymentClient.getWalletByUserId(bidderId, bidderId);
+            } catch (Exception ex) {
+                log.warn("Unable to check purse balance for bidder {}: {}", bidderId, ex.getMessage());
+                throw new ServiceUnavailableException("Unable to verify purse balance at this time.");
+            }
+            BigDecimal availablePurse = (wallet != null && wallet.getBalance() != null)
+                    ? wallet.getBalance()
+                    : BigDecimal.ZERO;
+            if (availablePurse.compareTo(bidAmount) < 0) {
+                log.warn("Bid rejected: Bidder {} purse balance {} is less than bid amount {}",
+                        bidderId, availablePurse, bidAmount);
+                throw new InsufficientBalanceException(String.format(
+                        "Insufficient purse balance ($%.2f). Your current purse amount must be greater than or equal to your bidding amount ($%.2f). Please deposit funds in your wallet.",
+                        availablePurse, bidAmount));
+            }
         }
 
         // 7. Persist accepted bid

@@ -2,14 +2,14 @@ import React from 'react';
 
 export const Card: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ className = '', children, ...props }) => {
   return (
-    <div className={`bg-ivory text-black rounded-lg p-6 shadow-sm border border-box-border ${className}`} {...props}>
+    <div className={`bg-white text-black rounded-sm p-6 shadow-sm border border-cream-border ${className}`} {...props}>
       {children}
     </div>
   );
 };
 
 export const CardHeader: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ className = '', children, ...props }) => {
-  return <div className={`space-y-1.5 pb-4 border-b border-box-border text-black ${className}`} {...props}>{children}</div>;
+  return <div className={`space-y-1.5 pb-4 border-b border-cream-border text-black ${className}`} {...props}>{children}</div>;
 };
 
 export const CardTitle: React.FC<React.HTMLAttributes<HTMLHeadingElement>> = ({ className = '', children, ...props }) => {
@@ -25,5 +25,5 @@ export const CardContent: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ cl
 };
 
 export const CardFooter: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ className = '', children, ...props }) => {
-  return <div className={`pt-4 border-t border-box-border flex items-center text-black ${className}`} {...props}>{children}</div>;
+  return <div className={`pt-4 border-t border-cream-border flex items-center text-black ${className}`} {...props}>{children}</div>;
 };

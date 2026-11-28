@@ -5,11 +5,24 @@ import { useAuth } from '../context/AuthContext';
 import type { AuctionItem, BidRecord } from '../types';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
-import { ShieldCheck, Tag, TrendingUp, AlertCircle, CheckCircle, ArrowLeft, ArrowUpRight } from 'lucide-react';
+import {
+  ShieldCheck,
+  Tag,
+  TrendingUp,
+  AlertCircle,
+  CheckCircle,
+  ArrowLeft,
+  ArrowUpRight,
+  Wallet,
+  Columns2,
+  Maximize2,
+  Expand,
+  Minimize2,
+} from 'lucide-react';
 
 export const AuctionDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { user, refreshWallet } = useAuth();
+  const { user, wallet, refreshWallet } = useAuth();
 
   const [auction, setAuction] = useState<AuctionItem | null>(null);
   const [bids, setBids] = useState<BidRecord[]>([]);
@@ -20,7 +33,10 @@ export const AuctionDetailPage: React.FC = () => {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
 
-  // Fetch auction details and bid history
+  // Best UI interactive layout controls
+  const [viewLayout, setViewLayout] = useState<'split' | 'theater'>('split');
+  const [imageFit, setImageFit] = useState<'cover' | 'contain'>('cover');
+
   const loadData = async () => {
     if (!id) return;
     try {
@@ -45,6 +61,12 @@ export const AuctionDetailPage: React.FC = () => {
   useEffect(() => {
     loadData();
   }, [id]);
+
+  useEffect(() => {
+    if (user) {
+      refreshWallet();
+    }
+  }, [user]);
 
   // STOMP WebSocket Real-Time Connection
   useEffect(() => {
@@ -98,13 +120,14 @@ export const AuctionDetailPage: React.FC = () => {
     };
   }, [id]);
 
-  // Place Bid handler
+  // Place Bid handler with strict purse >= bidding amount validation
   const handlePlaceBid = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
       setErrorMsg("Please sign in to place a bid.");
       return;
     }
+
     const amount = parseFloat(bidAmount);
     if (isNaN(amount) || amount <= 0) {
       setErrorMsg("Enter a valid positive bid amount.");
@@ -112,14 +135,14 @@ export const AuctionDetailPage: React.FC = () => {
     }
 
     const minInc = auction?.minIncrement ?? auction?.minBidIncrement ?? auction?.minimumIncrement ?? 1;
-    const current = (auction?.currentHighestBid && auction.currentHighestBid > 0) 
-      ? auction.currentHighestBid 
-      : (auction?.currentPrice && auction.currentPrice > 0) 
-        ? auction.currentPrice 
+    const current = (auction?.currentHighestBid && auction.currentHighestBid > 0)
+      ? auction.currentHighestBid
+      : (auction?.currentPrice && auction.currentPrice > 0)
+        ? auction.currentPrice
         : (auction?.startingPrice ?? 0);
     const minAllowed = current + minInc;
     if (amount < minAllowed) {
-      setErrorMsg(`Bid must be at least $${minAllowed.toFixed(2)}`);
+      setErrorMsg(`Bid must be at least $${minAllowed.toLocaleString(undefined, { minimumFractionDigits: 2 })}`);
       return;
     }
 
@@ -128,16 +151,36 @@ export const AuctionDetailPage: React.FC = () => {
     setSuccessMsg(null);
 
     try {
+      // Verify live purse balance from payment-service before placing bid
+      let currentPurse = wallet?.balance ?? 0;
+      try {
+        const walletRes = await api.get('/payments/wallet');
+        if (walletRes.data && typeof walletRes.data.balance === 'number') {
+          currentPurse = walletRes.data.balance;
+        }
+      } catch {
+        // Fallback to context balance if quick check fails; backend also enforces it
+      }
+
+      if (currentPurse < amount) {
+        setErrorMsg(
+          `Insufficient purse balance ($${currentPurse.toLocaleString(undefined, { minimumFractionDigits: 2 })}). Your current purse amount must be higher than or equal to the bidding amount ($${amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}). Please add funds in your Wallet.`
+        );
+        await refreshWallet();
+        setSubmitting(false);
+        return;
+      }
+
       await api.post('/bids', {
         auctionId: Number(id),
         bidderId: user.id,
         bidAmount: amount,
       });
 
-      setSuccessMsg(`Bid of $${amount.toFixed(2)} accepted!`);
+      setSuccessMsg(`Bid of $${amount.toLocaleString(undefined, { minimumFractionDigits: 2 })} accepted!`);
       setBidAmount('');
-      refreshWallet();
-      loadData();
+      await refreshWallet();
+      await loadData();
     } catch (err: any) {
       const msg = err.response?.data?.message || err.response?.data || "Failed to place bid";
       setErrorMsg(typeof msg === 'string' ? msg : JSON.stringify(msg));
@@ -149,8 +192,8 @@ export const AuctionDetailPage: React.FC = () => {
   if (loading) {
     return (
       <div className="min-h-screen bg-cream flex flex-col items-center justify-center px-6 py-20 text-center">
-        <div className="w-8 h-8 border-2 border-midnight border-t-transparent rounded-full animate-spin mb-4"></div>
-        <p className="text-neutral-600 text-xs uppercase tracking-widest font-semibold">Connecting to auction ledger...</p>
+        <div className="w-8 h-8 border-2 border-black border-t-transparent rounded-full animate-spin mb-4"></div>
+        <p className="text-black text-xs uppercase tracking-widest font-semibold">Connecting to auction ledger...</p>
       </div>
     );
   }
@@ -158,8 +201,8 @@ export const AuctionDetailPage: React.FC = () => {
   if (!auction) {
     return (
       <div className="min-h-screen bg-cream flex flex-col items-center justify-center px-6 py-20 text-center space-y-4">
-        <p className="font-serif text-2xl font-bold text-neutral-800">Auction lot not found.</p>
-        <Link to="/auctions" className="px-6 py-2.5 rounded-sm bg-midnight text-white font-bold text-xs uppercase tracking-wider hover:bg-gold hover:text-midnight transition-all">
+        <p className="font-serif text-2xl font-bold text-black">Auction lot not found.</p>
+        <Link to="/auctions" className="px-6 py-2.5 rounded-sm bg-gold hover:bg-gold-hover text-black border border-gold-dark font-bold text-xs uppercase tracking-wider transition-all">
           Return to Catalog
         </Link>
       </div>
@@ -167,8 +210,8 @@ export const AuctionDetailPage: React.FC = () => {
   }
 
   const startingPrice = auction.startingPrice ?? 0;
-  const currentPrice = (auction.currentHighestBid && auction.currentHighestBid > 0) 
-    ? auction.currentHighestBid 
+  const currentPrice = (auction.currentHighestBid && auction.currentHighestBid > 0)
+    ? auction.currentHighestBid
     : (auction.currentPrice && auction.currentPrice > 0)
       ? auction.currentPrice
       : startingPrice;
@@ -176,77 +219,140 @@ export const AuctionDetailPage: React.FC = () => {
   const minNextBid = currentPrice + minIncrement;
   const isLive = auction.status === 'ACTIVE';
 
+  const purseBalance = wallet?.balance ?? 0;
+  const parsedEnteredBid = parseFloat(bidAmount);
+  const amountToCheck = !isNaN(parsedEnteredBid) && parsedEnteredBid > 0 ? parsedEnteredBid : minNextBid;
+  const hasInsufficientPurse = Boolean(user && purseBalance < amountToCheck);
+
   const defaultImg = 'https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=1200&q=80';
 
   return (
-    <div className="min-h-screen bg-cream text-neutral-900 py-10 px-6 sm:px-8">
+    <div className="min-h-screen bg-cream text-black py-10 px-6 sm:px-8">
       <div className="max-w-7xl mx-auto space-y-8">
-        
-        {/* Navigation & Socket Indicator */}
-        <div className="flex items-center justify-between pb-4 border-b border-cream-border">
-          <Link to="/auctions" className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-neutral-600 hover:text-gold transition-colors">
-            <ArrowLeft className="w-4 h-4" /> Back to Catalog
+
+        {/* Top Bar: Back Link, Layout Switcher Button, Socket Status */}
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-cream-border">
+          <Link
+            to="/auctions"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-white border border-cream-border text-xs font-bold uppercase tracking-wider text-black hover:border-gold hover:bg-gold transition-colors shadow-sm"
+          >
+            <ArrowLeft className="w-4 h-4 text-black" />
+            <span>Back to Catalog</span>
           </Link>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-mono font-bold border border-cream-border bg-white text-neutral-800 shadow-sm">
-              <span className={`w-2 h-2 rounded-full ${wsConnected ? 'bg-gold animate-pulse' : 'bg-neutral-400'}`}></span>
-              {wsConnected ? 'WebSocket Live' : 'Polling'}
+
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Layout Switcher Button for Best UI */}
+            <div
+              className="inline-flex items-center rounded-sm border border-neutral-300 bg-white p-1 shadow-sm"
+              role="group"
+              aria-label="View auction layout"
+            >
+              <button
+                type="button"
+                onClick={() => setViewLayout('split')}
+                aria-pressed={viewLayout === 'split'}
+                className={`px-3 py-1.5 rounded-sm text-xs uppercase tracking-wider font-bold flex items-center gap-1.5 transition-all ${
+                  viewLayout === 'split'
+                    ? 'bg-gold text-black border border-gold-dark shadow-sm'
+                    : 'text-black hover:bg-cream'
+                }`}
+              >
+                <Columns2 className="w-3.5 h-3.5 text-black" />
+                <span>Split Layout</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewLayout('theater')}
+                aria-pressed={viewLayout === 'theater'}
+                className={`px-3 py-1.5 rounded-sm text-xs uppercase tracking-wider font-bold flex items-center gap-1.5 transition-all ${
+                  viewLayout === 'theater'
+                    ? 'bg-gold text-black border border-gold-dark shadow-sm'
+                    : 'text-black hover:bg-cream'
+                }`}
+              >
+                <Maximize2 className="w-3.5 h-3.5 text-black" />
+                <span>Theater Layout</span>
+              </button>
+            </div>
+
+            <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-sm text-xs font-mono font-bold border border-cream-border bg-white text-black shadow-sm">
+              <span className={`w-2 h-2 rounded-full ${wsConnected ? 'bg-emerald-600 animate-pulse' : 'bg-neutral-400'}`}></span>
+              {wsConnected ? 'WebSocket Live' : 'Live Polling'}
             </span>
           </div>
         </div>
 
-        {/* Main Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          
-          {/* Left Column: Image & Details */}
-          <div className="lg:col-span-2 space-y-6">
+        {/* Main Content Grid (Adapts to Split vs Theater Layout) */}
+        <div className={`grid gap-8 ${viewLayout === 'theater' ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-3'}`}>
+
+          {/* Lot Gallery & Details */}
+          <div className={`${viewLayout === 'theater' ? 'space-y-6' : 'lg:col-span-2 space-y-6'}`}>
             <div className="bg-white rounded-sm border border-cream-border overflow-hidden shadow-sm">
-              <div className="h-96 w-full bg-neutral-900 overflow-hidden relative border-b border-cream-border">
+              <div className={`${viewLayout === 'theater' ? 'h-[32rem]' : 'h-96'} w-full bg-neutral-950 overflow-hidden relative border-b border-cream-border`}>
                 <img
                   src={auction.imageUrl || defaultImg}
                   alt={auction.title}
                   onError={(e) => {
                     (e.target as HTMLImageElement).src = defaultImg;
                   }}
-                  className="w-full h-full object-cover"
+                  className={`w-full h-full transition-all duration-300 ${imageFit === 'contain' ? 'object-contain p-4' : 'object-cover'}`}
                 />
                 <div className="absolute top-4 left-4">
-                  <span className="px-3 py-1 rounded-sm text-xs font-bold uppercase tracking-widest bg-midnight/90 text-gold border border-white/20 backdrop-blur-sm flex items-center gap-1.5 shadow-sm">
-                    <Tag className="w-3.5 h-3.5 text-gold" />
+                  <span className="px-3 py-1.5 rounded-sm text-xs font-bold uppercase tracking-widest bg-gold text-black border border-gold-dark flex items-center gap-1.5 shadow-sm">
+                    <Tag className="w-3.5 h-3.5 text-black" />
                     {auction.category}
                   </span>
                 </div>
+
+                {/* Image Fit Layout Toggle */}
+                <button
+                  type="button"
+                  onClick={() => setImageFit(prev => prev === 'cover' ? 'contain' : 'cover')}
+                  className="absolute bottom-4 right-4 px-3 py-1.5 rounded-sm bg-white/95 hover:bg-gold text-black border border-neutral-300 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition-colors"
+                >
+                  {imageFit === 'cover' ? (
+                    <>
+                      <Expand className="w-3.5 h-3.5 text-black" />
+                      <span>Fit Full Image</span>
+                    </>
+                  ) : (
+                    <>
+                      <Minimize2 className="w-3.5 h-3.5 text-black" />
+                      <span>Fill Frame</span>
+                    </>
+                  )}
+                </button>
               </div>
 
               <div className="p-8 space-y-6">
                 <div>
-                  <span className="text-[10px] uppercase tracking-[0.25em] font-bold text-gold block mb-1">
-                    Lot #{auction.id}
+                  <span className="text-[10px] uppercase tracking-[0.25em] font-bold text-gold-dark block mb-1">
+                    Lot #{auction.id} • {auction.status}
                   </span>
-                  <h1 className="font-serif text-3xl sm:text-4xl font-bold text-neutral-900 mb-3">
+                  <h1 className="font-serif text-3xl sm:text-4xl font-bold text-black mb-3">
                     {auction.title}
                   </h1>
-                  <p className="text-sm text-neutral-700 leading-relaxed font-sans">
+                  <p className="text-sm text-black leading-relaxed font-sans">
                     {auction.description}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-5 rounded-sm bg-cream border border-cream-border text-xs">
                   <div>
-                    <span className="text-neutral-500 uppercase tracking-wider text-[10px] block mb-1">Starting Price</span>
-                    <span className="text-neutral-900 font-bold font-mono text-sm">${startingPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                    <span className="text-neutral-700 uppercase tracking-wider font-semibold text-[10px] block mb-1">Starting Price</span>
+                    <span className="text-black font-bold font-mono text-sm">${startingPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                   </div>
                   <div>
-                    <span className="text-neutral-500 uppercase tracking-wider text-[10px] block mb-1">Min Increment</span>
-                    <span className="text-neutral-900 font-bold font-mono text-sm">+${minIncrement.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                    <span className="text-neutral-700 uppercase tracking-wider font-semibold text-[10px] block mb-1">Min Increment</span>
+                    <span className="text-black font-bold font-mono text-sm">+${minIncrement.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                   </div>
                   <div>
-                    <span className="text-neutral-500 uppercase tracking-wider text-[10px] block mb-1">Consignor</span>
-                    <span className="text-neutral-900 font-bold text-sm">{auction.sellerName || `Seller #${auction.sellerId}`}</span>
+                    <span className="text-neutral-700 uppercase tracking-wider font-semibold text-[10px] block mb-1">Consignor</span>
+                    <span className="text-black font-bold text-sm">{auction.sellerName || `Seller #${auction.sellerId}`}</span>
                   </div>
                   <div>
-                    <span className="text-neutral-500 uppercase tracking-wider text-[10px] block mb-1">Closing Time</span>
-                    <span className="text-neutral-900 font-bold font-mono text-sm">{new Date(auction.endTime).toLocaleTimeString()}</span>
+                    <span className="text-neutral-700 uppercase tracking-wider font-semibold text-[10px] block mb-1">Closing Time</span>
+                    <span className="text-black font-bold font-mono text-sm">{new Date(auction.endTime).toLocaleTimeString()}</span>
                   </div>
                 </div>
               </div>
@@ -254,18 +360,18 @@ export const AuctionDetailPage: React.FC = () => {
 
             {/* Bid History Table */}
             <div className="bg-white rounded-sm border border-cream-border p-8 shadow-sm">
-              <h3 className="font-serif text-xl font-bold text-neutral-900 mb-4 flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-gold" />
+              <h3 className="font-serif text-xl font-bold text-black mb-4 flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-gold-dark" />
                 Verified Bid History ({bids.length})
               </h3>
 
               {bids.length === 0 ? (
-                <p className="text-xs text-neutral-500 py-6 text-center">No bids recorded yet. Be the first bidder!</p>
+                <p className="text-xs text-black py-6 text-center">No bids recorded yet. Be the first bidder!</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-cream-border text-neutral-500 uppercase tracking-wider text-[10px]">
+                      <tr className="border-b border-cream-border text-black uppercase tracking-wider text-[10px]">
                         <th className="py-2.5">Bidder</th>
                         <th className="py-2.5">Amount</th>
                         <th className="py-2.5">Timestamp</th>
@@ -274,19 +380,19 @@ export const AuctionDetailPage: React.FC = () => {
                     </thead>
                     <tbody className="divide-y divide-cream-border font-mono">
                       {bids.map((b, idx) => (
-                        <tr key={b.id || idx} className={idx === 0 ? 'bg-gold/10' : ''}>
-                          <td className="py-3 font-bold text-neutral-900">
+                        <tr key={b.id || idx} className={idx === 0 ? 'bg-gold/15' : ''}>
+                          <td className="py-3 font-bold text-black">
                             {b.bidderName || `User #${b.bidderId}`}
                             {idx === 0 && (
-                              <span className="ml-2 px-1.5 py-0.5 rounded-sm text-[9px] bg-midnight text-gold font-bold uppercase tracking-wider">
+                              <span className="ml-2 px-1.5 py-0.5 rounded-sm text-[9px] bg-gold text-black border border-gold-dark font-bold uppercase tracking-wider">
                                 LEADING
                               </span>
                             )}
                           </td>
-                          <td className="py-3 font-bold text-neutral-900">${b.bidAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                          <td className="py-3 text-neutral-500">{new Date(b.bidTime).toLocaleTimeString()}</td>
+                          <td className="py-3 font-bold text-black">${b.bidAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                          <td className="py-3 text-neutral-800">{new Date(b.bidTime).toLocaleTimeString()}</td>
                           <td className="py-3 text-right">
-                            <span className="px-2 py-0.5 rounded-sm text-[10px] bg-white border border-cream-border text-neutral-700 font-semibold">
+                            <span className="px-2 py-0.5 rounded-sm text-[10px] bg-white border border-neutral-300 text-black font-bold">
                               VERIFIED
                             </span>
                           </td>
@@ -302,15 +408,45 @@ export const AuctionDetailPage: React.FC = () => {
           {/* Right Column: Bid Placement Panel */}
           <div className="space-y-6">
             <div className="bg-white rounded-sm border border-cream-border p-8 shadow-sm sticky top-24">
-              <div className="text-[10px] uppercase tracking-[0.2em] text-neutral-500 font-bold mb-1">
+              <div className="text-[10px] uppercase tracking-[0.2em] text-black font-bold mb-1">
                 {auction.status === 'ACTIVE' ? 'Current Highest Bid' : 'Auction Finished'}
               </div>
-              <div className="font-serif text-4xl font-bold text-neutral-900 mb-6">
+              <div className="font-serif text-4xl font-bold text-black mb-5">
                 ${currentPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}
               </div>
 
+              {/* Current Purse Balance Box */}
+              {user && (
+                <div className={`p-4 rounded-sm border mb-6 ${
+                  hasInsufficientPurse
+                    ? 'bg-red-50 border-red-300 text-black'
+                    : 'bg-cream border-cream-border text-black'
+                }`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] uppercase tracking-wider font-bold text-black flex items-center gap-1.5">
+                      <Wallet className="w-3.5 h-3.5 text-gold-dark" />
+                      Your Purse Balance
+                    </span>
+                    <Link
+                      to="/dashboard"
+                      className="text-[10px] uppercase tracking-wider font-bold text-black underline hover:text-gold-dark"
+                    >
+                      + Top Up Purse
+                    </Link>
+                  </div>
+                  <div className="font-mono text-lg font-bold text-black mt-1">
+                    ${purseBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  </div>
+                  {hasInsufficientPurse && (
+                    <p className="text-[11px] text-red-700 font-semibold mt-1.5">
+                      Purse must be &ge; bidding amount (${amountToCheck.toLocaleString(undefined, { minimumFractionDigits: 2 })}).
+                    </p>
+                  )}
+                </div>
+              )}
+
               {auction.status === 'CLOSED' && (
-                <div className="p-4 rounded-sm bg-cream border border-cream-border text-neutral-800 text-xs mb-6">
+                <div className="p-4 rounded-sm bg-cream border border-cream-border text-black text-xs mb-6">
                   <span className="font-bold block text-sm mb-1">Auction Closed</span>
                   Winner: {auction.winnerId ? `User #${auction.winnerId}` : 'No winning bids'}.
                 </div>
@@ -319,24 +455,34 @@ export const AuctionDetailPage: React.FC = () => {
               {isLive && (
                 <form onSubmit={handlePlaceBid} className="space-y-5">
                   {errorMsg && (
-                    <div className="p-3 rounded-sm bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4 shrink-0" />
-                      <span>{errorMsg}</span>
+                    <div className="p-3.5 rounded-sm bg-red-50 border border-red-300 text-red-800 text-xs flex flex-col gap-2">
+                      <div className="flex items-start gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                        <span className="font-medium">{errorMsg}</span>
+                      </div>
+                      {errorMsg.toLowerCase().includes('purse') && (
+                        <Link
+                          to="/dashboard"
+                          className="inline-flex items-center justify-center px-3 py-1.5 rounded-sm bg-gold hover:bg-gold-hover text-black border border-gold-dark font-bold text-[11px] uppercase tracking-wider self-start"
+                        >
+                          Add Funds in Wallet &rarr;
+                        </Link>
+                      )}
                     </div>
                   )}
                   {successMsg && (
-                    <div className="p-3 rounded-sm bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
+                    <div className="p-3 rounded-sm bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs flex items-center gap-2 font-semibold">
                       <CheckCircle className="w-4 h-4 shrink-0" />
                       <span>{successMsg}</span>
                     </div>
                   )}
 
                   <div>
-                    <label className="text-[11px] uppercase tracking-wider text-neutral-700 font-bold block mb-2">
+                    <label className="text-[11px] uppercase tracking-wider text-black font-bold block mb-2">
                       Your Offer (Min: ${minNextBid.toLocaleString(undefined, { minimumFractionDigits: 2 })})
                     </label>
                     <div className="relative">
-                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400 font-bold">$</span>
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-black font-bold">$</span>
                       <input
                         type="number"
                         step="0.01"
@@ -344,7 +490,7 @@ export const AuctionDetailPage: React.FC = () => {
                         value={bidAmount}
                         onChange={(e) => setBidAmount(e.target.value)}
                         placeholder={minNextBid.toFixed(2)}
-                        className="w-full pl-8 pr-4 py-3 rounded-sm bg-cream-surface border border-neutral-300 text-neutral-900 font-mono font-bold text-lg focus:outline-none focus:border-gold transition-colors"
+                        className="w-full pl-8 pr-4 py-3 rounded-sm bg-cream border border-neutral-300 text-black placeholder:text-neutral-500 font-mono font-bold text-lg focus:outline-none focus:border-gold transition-colors"
                       />
                     </div>
                   </div>
@@ -353,21 +499,21 @@ export const AuctionDetailPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setBidAmount((minNextBid).toFixed(2))}
-                      className="flex-1 py-2 rounded-sm bg-cream border border-cream-border text-xs font-mono font-bold text-neutral-800 hover:border-gold hover:text-gold transition-colors"
+                      className="flex-1 py-2 rounded-sm bg-cream border border-neutral-300 text-xs font-mono font-bold text-black hover:bg-gold hover:border-gold-dark transition-colors"
                     >
                       +${minIncrement.toFixed(0)}
                     </button>
                     <button
                       type="button"
                       onClick={() => setBidAmount((minNextBid + 500).toFixed(2))}
-                      className="flex-1 py-2 rounded-sm bg-cream border border-cream-border text-xs font-mono font-bold text-neutral-800 hover:border-gold hover:text-gold transition-colors"
+                      className="flex-1 py-2 rounded-sm bg-cream border border-neutral-300 text-xs font-mono font-bold text-black hover:bg-gold hover:border-gold-dark transition-colors"
                     >
                       +$500
                     </button>
                     <button
                       type="button"
                       onClick={() => setBidAmount((minNextBid + 1000).toFixed(2))}
-                      className="flex-1 py-2 rounded-sm bg-cream border border-cream-border text-xs font-mono font-bold text-neutral-800 hover:border-gold hover:text-gold transition-colors"
+                      className="flex-1 py-2 rounded-sm bg-cream border border-neutral-300 text-xs font-mono font-bold text-black hover:bg-gold hover:border-gold-dark transition-colors"
                     >
                       +$1K
                     </button>
@@ -375,22 +521,32 @@ export const AuctionDetailPage: React.FC = () => {
 
                   <button
                     type="submit"
-                    disabled={submitting}
-                    className="w-full py-3.5 rounded-sm bg-gold hover:bg-gold-hover text-midnight text-xs uppercase tracking-[0.2em] font-bold transition-all shadow-md flex items-center justify-center gap-2"
+                    disabled={submitting || hasInsufficientPurse}
+                    className={`w-full py-3.5 rounded-sm text-xs uppercase tracking-[0.2em] font-bold transition-all shadow-md flex items-center justify-center gap-2 border ${
+                      hasInsufficientPurse
+                        ? 'bg-neutral-200 text-neutral-600 border-neutral-300 cursor-not-allowed'
+                        : 'bg-gold hover:bg-gold-hover text-black border-gold-dark'
+                    }`}
                   >
-                    <span>{submitting ? 'Verifying Bid...' : 'Place Official Bid'}</span>
-                    <ArrowUpRight className="w-4 h-4 text-midnight" />
+                    <span>
+                      {submitting
+                        ? 'Verifying Bid...'
+                        : hasInsufficientPurse
+                          ? 'Insufficient Purse Balance'
+                          : 'Place Official Bid'}
+                    </span>
+                    <ArrowUpRight className="w-4 h-4 text-black" />
                   </button>
                 </form>
               )}
 
-              <div className="mt-8 border-t border-cream-border pt-5 text-xs text-neutral-600 space-y-2">
-                <div className="flex items-center gap-1.5 text-neutral-900 font-bold uppercase tracking-wider text-[10px]">
-                  <ShieldCheck className="w-4 h-4 text-gold" />
-                  <span>Distributed Mutex Protected</span>
+              <div className="mt-8 border-t border-cream-border pt-5 text-xs text-black space-y-2">
+                <div className="flex items-center gap-1.5 text-black font-bold uppercase tracking-wider text-[10px]">
+                  <ShieldCheck className="w-4 h-4 text-gold-dark" />
+                  <span>Purse &amp; Mutex Verified</span>
                 </div>
-                <p className="text-[11px] text-neutral-500 leading-relaxed font-sans">
-                  Bids are atomically locked with zero race conditions on the distributed memory ledger.
+                <p className="text-[11px] text-neutral-800 leading-relaxed font-sans">
+                  Bids verify available purse funds and are atomically locked with zero race conditions on the distributed memory ledger.
                 </p>
               </div>
             </div>

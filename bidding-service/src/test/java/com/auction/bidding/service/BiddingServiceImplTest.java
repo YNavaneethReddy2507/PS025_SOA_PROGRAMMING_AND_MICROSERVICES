@@ -1,14 +1,17 @@
 package com.auction.bidding.service;
 
 import com.auction.bidding.client.AuctionClient;
+import com.auction.bidding.client.PaymentClient;
 import com.auction.bidding.dto.AuctionDto;
 import com.auction.bidding.dto.BidResponse;
 import com.auction.bidding.dto.ClearanceResultDto;
 import com.auction.bidding.dto.PlaceBidRequest;
+import com.auction.bidding.dto.WalletDto;
 import com.auction.bidding.entity.AuctionBidState;
 import com.auction.bidding.entity.Bid;
 import com.auction.bidding.entity.BidStatus;
 import com.auction.bidding.exception.AuctionNotActiveException;
+import com.auction.bidding.exception.InsufficientBalanceException;
 import com.auction.bidding.exception.ResourceNotFoundException;
 import com.auction.bidding.exception.SellerCannotBidException;
 import com.auction.bidding.exception.SubThresholdBidException;
@@ -229,5 +232,60 @@ class BiddingServiceImplTest {
         List<BidResponse> results = biddingService.getBidsByAuction(1L);
         assertEquals(2, results.size());
         assertEquals(new BigDecimal("110.00"), results.get(0).getAmount());
+    }
+
+    @Test
+    @DisplayName("Place bid fails when bidder purse balance is lower than bid amount")
+    void testPlaceBidInsufficientPurseBalance() {
+        PaymentClient mockPaymentClient = mock(PaymentClient.class);
+        BiddingServiceImpl serviceWithWallet = new BiddingServiceImpl(
+                bidRepository, stateRepository, auctionClient, null, null, mockPaymentClient);
+
+        when(auctionClient.getAuctionById(1L)).thenReturn(sampleAuctionDto);
+        when(stateRepository.findByAuctionId(1L)).thenReturn(Optional.of(sampleState));
+        when(mockPaymentClient.getWalletByUserId(30L, 30L))
+                .thenReturn(WalletDto.builder().userId(30L).balance(new BigDecimal("100.00")).build());
+
+        PlaceBidRequest request = PlaceBidRequest.builder()
+                .auctionId(1L)
+                .bidAmount(new BigDecimal("120.00"))
+                .build();
+
+        assertThrows(InsufficientBalanceException.class, () -> serviceWithWallet.placeBid(request, 30L));
+        verify(bidRepository, never()).save(any(Bid.class));
+    }
+
+    @Test
+    @DisplayName("Place bid succeeds when bidder purse balance equals bidding amount")
+    void testPlaceBidExactPurseBalanceSucceeds() {
+        PaymentClient mockPaymentClient = mock(PaymentClient.class);
+        BiddingServiceImpl serviceWithWallet = new BiddingServiceImpl(
+                bidRepository, stateRepository, auctionClient, null, null, mockPaymentClient);
+
+        when(auctionClient.getAuctionById(1L)).thenReturn(sampleAuctionDto);
+        when(stateRepository.findByAuctionId(1L)).thenReturn(Optional.of(sampleState));
+        when(mockPaymentClient.getWalletByUserId(30L, 30L))
+                .thenReturn(WalletDto.builder().userId(30L).balance(new BigDecimal("120.00")).build());
+
+        Bid savedBid = Bid.builder()
+                .id(102L)
+                .auctionId(1L)
+                .bidderId(30L)
+                .amount(new BigDecimal("120.00"))
+                .status(BidStatus.ACCEPTED)
+                .acceptedAt(LocalDateTime.now())
+                .build();
+        when(bidRepository.save(any(Bid.class))).thenReturn(savedBid);
+        when(stateRepository.save(any(AuctionBidState.class))).thenReturn(sampleState);
+
+        PlaceBidRequest request = PlaceBidRequest.builder()
+                .auctionId(1L)
+                .bidAmount(new BigDecimal("120.00"))
+                .build();
+
+        BidResponse response = serviceWithWallet.placeBid(request, 30L);
+        assertNotNull(response);
+        assertEquals(BidStatus.ACCEPTED, response.getStatus());
+        verify(bidRepository, times(1)).save(any(Bid.class));
     }
 }

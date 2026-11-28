@@ -1,9 +1,11 @@
 package com.auction.bidding.concurrency;
 
 import com.auction.bidding.client.AuctionClient;
+import com.auction.bidding.client.PaymentClient;
 import com.auction.bidding.dto.AuctionDto;
 import com.auction.bidding.dto.ClearanceResultDto;
 import com.auction.bidding.dto.PlaceBidRequest;
+import com.auction.bidding.dto.WalletDto;
 import com.auction.bidding.entity.AuctionBidState;
 import com.auction.bidding.entity.Bid;
 import com.auction.bidding.entity.BidStatus;
@@ -44,10 +46,15 @@ public class BiddingConcurrencyTest {
     @MockBean
     private AuctionClient auctionClient;
 
+    @MockBean
+    private PaymentClient paymentClient;
+
     @BeforeEach
     void setUp() {
         bidRepository.deleteAll();
         stateRepository.deleteAll();
+        when(paymentClient.getWalletByUserId(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyLong()))
+                .thenReturn(WalletDto.builder().balance(new BigDecimal("1000000.00")).build());
     }
 
     private AuctionDto createMockAuctionDto(Long auctionId, BigDecimal startingPrice, BigDecimal minIncrement, BigDecimal reservePrice) {

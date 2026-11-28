@@ -16,7 +16,7 @@ export const App: React.FC = () => {
   return (
     <AuthProvider>
       <Router>
-        <div className="min-h-screen bg-navy-900 text-slate-100 flex flex-col font-sans selection:bg-electric-500 selection:text-white">
+        <div className="min-h-screen bg-midnight text-neutral-100 flex flex-col font-sans selection:bg-gold selection:text-black">
           <Navbar />
           <main className="flex-1">
             <Routes>

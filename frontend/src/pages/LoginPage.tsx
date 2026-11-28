@@ -31,7 +31,7 @@ export const LoginPage: React.FC = () => {
   return (
     <main className="min-h-screen bg-cream flex items-center justify-center px-6 py-16">
       <div className="max-w-md w-full bg-white border border-cream-border p-10 shadow-sm rounded-sm space-y-8">
-        
+
         <div className="text-center space-y-2">
           <span className="font-serif text-2xl tracking-[0.25em] uppercase text-gold font-bold block">
             BidVelocity
@@ -60,7 +60,7 @@ export const LoginPage: React.FC = () => {
               required
               value={usernameOrEmail}
               onChange={(e) => setUsernameOrEmail(e.target.value)}
-              placeholder="e.g. NavaneethReddy or buyer 1"
+              placeholder="e.g. Seller or buyer "
               className="w-full px-4 py-3 rounded-sm bg-cream-surface border border-neutral-300 text-neutral-900 text-sm focus:outline-none focus:border-gold transition-colors"
             />
           </div>
