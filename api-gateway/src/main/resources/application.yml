@@ -35,6 +35,10 @@ spring:
             - Path=/api/bids/**, /api/v1/bids/**
           filters:
             - name: AuthenticationFilter
+        - id: bidding-websocket
+          uri: lb:ws://bidding-service
+          predicates:
+            - Path=/ws/**
         - id: payment-service
           uri: lb://payment-service
           predicates:

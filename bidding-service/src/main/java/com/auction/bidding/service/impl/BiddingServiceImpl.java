@@ -12,6 +12,7 @@ import com.auction.bidding.service.BiddingService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +34,7 @@ public class BiddingServiceImpl implements BiddingService {
     private final AuctionBidStateRepository stateRepository;
     private final AuctionClient auctionClient;
     private final TransactionTemplate transactionTemplate;
+    private final SimpMessagingTemplate messagingTemplate;
 
     // Per-auction mutex lock to serialize simultaneous concurrent bids
     private final ConcurrentHashMap<Long, ReentrantLock> auctionLocks = new ConcurrentHashMap<>();
@@ -42,16 +44,18 @@ public class BiddingServiceImpl implements BiddingService {
             BidRepository bidRepository,
             AuctionBidStateRepository stateRepository,
             AuctionClient auctionClient,
-            @Autowired(required = false) PlatformTransactionManager transactionManager
+            @Autowired(required = false) PlatformTransactionManager transactionManager,
+            @Autowired(required = false) SimpMessagingTemplate messagingTemplate
     ) {
         this.bidRepository = bidRepository;
         this.stateRepository = stateRepository;
         this.auctionClient = auctionClient;
         this.transactionTemplate = transactionManager != null ? new TransactionTemplate(transactionManager) : null;
+        this.messagingTemplate = messagingTemplate;
     }
 
     public BiddingServiceImpl(BidRepository bidRepository, AuctionBidStateRepository stateRepository, AuctionClient auctionClient) {
-        this(bidRepository, stateRepository, auctionClient, null);
+        this(bidRepository, stateRepository, auctionClient, null, null);
     }
 
     @Override
@@ -160,6 +164,28 @@ public class BiddingServiceImpl implements BiddingService {
             }
 
             log.info("Bid successfully accepted and persisted: bidId={}, auctionId={}, amount={}", savedBid.getId(), auctionId, bidAmount);
+
+            // 10. Broadcast real-time WebSocket event
+            if (messagingTemplate != null) {
+                try {
+                    BidWebSocketEvent event = BidWebSocketEvent.builder()
+                            .eventType("BID_ACCEPTED")
+                            .auctionId(auctionId)
+                            .bidId(savedBid.getId())
+                            .bidderId(bidderId)
+                            .amount(bidAmount)
+                            .currentHighestBid(state.getCurrentHighestBid())
+                            .winningBidderId(state.getWinningBidderId())
+                            .totalBids(state.getTotalBidsCount())
+                            .timestamp(LocalDateTime.now().toString())
+                            .message("New leading bid: $" + bidAmount)
+                            .build();
+                    messagingTemplate.convertAndSend("/topic/auctions/" + auctionId + "/bids", event);
+                    messagingTemplate.convertAndSend("/topic/auctions/" + auctionId + "/highest", event);
+                } catch (Exception ex) {
+                    log.warn("Failed to broadcast WebSocket bid event for auction {}: {}", auctionId, ex.getMessage());
+                }
+            }
 
             return mapToResponse(savedBid, "Bid accepted successfully", true);
     }

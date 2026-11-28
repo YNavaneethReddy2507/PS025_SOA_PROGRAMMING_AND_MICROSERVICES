@@ -18,7 +18,8 @@ public class RouteValidator {
             "/api/v1/auth/login",
             "/api/v1/auth/validate",
             "/eureka",
-            "/actuator"
+            "/actuator",
+            "/ws"
     );
 
     public Predicate<ServerHttpRequest> isSecured =
