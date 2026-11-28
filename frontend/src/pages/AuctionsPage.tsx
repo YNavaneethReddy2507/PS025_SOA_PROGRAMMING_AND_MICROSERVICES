@@ -4,7 +4,6 @@ import type { AuctionItem } from '../types';
 import { AuctionCard } from '../components/AuctionCard';
 import { Search, Filter, RefreshCw, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Button, Skeleton, Card } from '../components/ui';
 
 export const AuctionsPage: React.FC = () => {
   const [auctions, setAuctions] = useState<AuctionItem[]>([]);
@@ -13,7 +12,7 @@ export const AuctionsPage: React.FC = () => {
   const [category, setCategory] = useState('ALL');
   const [status, setStatus] = useState('ALL');
 
-  const categories = ['ALL', 'Luxury', 'Watches', 'Fashion', 'Electronics', 'Vehicles', 'Art', 'Other'];
+  const categories = ['ALL', 'Watches', 'Automotive', 'Design', 'Art & Collectibles', 'Electronics', 'Luxury'];
 
   const fetchAuctions = async () => {
     setLoading(true);
@@ -44,40 +43,54 @@ export const AuctionsPage: React.FC = () => {
   });
 
   return (
-    <main className="min-h-[calc(100vh-3.5rem)] bg-cherry text-ivory">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+    <main className="min-h-screen bg-cream text-neutral-900 py-12 px-6 sm:px-8">
+      <div className="max-w-7xl mx-auto space-y-10">
         
-        {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-ivory/20">
+        {/* Header matching Canva Luxury Editorial Style */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-6 border-b border-cream-border">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-ivory">Explore Auctions</h1>
-            <p className="text-sm text-ivory/90 mt-1 leading-relaxed">
-              Discover, bid, and win from active listings in our distributed marketplace.
+            <span className="text-[10px] uppercase tracking-[0.25em] font-bold text-gold block mb-1">
+              Curated Lots
+            </span>
+            <h1 className="font-serif text-4xl sm:text-5xl font-bold text-neutral-900 tracking-tight">
+              Explore Auctions
+            </h1>
+            <p className="text-sm text-neutral-600 mt-2 font-sans max-w-xl">
+              Bid in real time across verified fine watches, automotive marvels, modern design, and rare collector editions.
             </p>
           </div>
-          <Button
-            variant="ivory"
-            size="sm"
-            onClick={fetchAuctions}
-            isLoading={loading}
-            className="self-start sm:self-auto"
-          >
-            <RefreshCw className="w-3.5 h-3.5 text-black" aria-hidden="true" />
-            Refresh
-          </Button>
+
+          <div className="flex items-center gap-3">
+            <Link
+              to="/create-auction"
+              className="px-5 py-2.5 bg-midnight hover:bg-gold hover:text-midnight text-white text-xs uppercase tracking-wider font-bold rounded-sm transition-all flex items-center gap-1.5 shadow-sm"
+            >
+              <Plus className="w-3.5 h-3.5" /> List an Item
+            </Link>
+
+            <button
+              onClick={fetchAuctions}
+              disabled={loading}
+              className="p-2.5 rounded-sm border border-neutral-300 hover:border-gold hover:text-gold text-neutral-700 bg-white transition-all shadow-sm"
+              title="Refresh Listings"
+              aria-label="Refresh Listings"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
         </div>
 
-        {/* Filter and Search Bar: #FCF6F5 box with black text */}
-        <Card className="bg-ivory text-black p-5 border border-box-border rounded-lg shadow-md space-y-4">
+        {/* Filter and Search Bar: White card on cream backdrop */}
+        <div className="bg-white border border-cream-border rounded-sm p-6 shadow-sm space-y-5">
           <div className="flex flex-col md:flex-row gap-4 items-center">
             <div className="relative flex-1 w-full">
-              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-500" aria-hidden="true" />
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
               <input
                 type="text"
-                placeholder="Search by title, description, or keyword..."
+                placeholder="Search lots by keyword, brand, provenance, or specification..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-white border border-box-border text-black placeholder:text-neutral-500 text-sm focus:outline-none focus:border-cherry"
+                className="w-full pl-10 pr-4 py-3 rounded-sm bg-cream-surface border border-neutral-200 text-neutral-900 placeholder:text-neutral-400 text-sm focus:outline-none focus:border-gold transition-colors"
               />
             </div>
 
@@ -85,75 +98,61 @@ export const AuctionsPage: React.FC = () => {
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
-                className="w-full md:w-auto px-4 py-2.5 rounded-lg bg-white border border-box-border text-black text-sm focus:outline-none focus:border-cherry font-medium"
+                className="w-full md:w-auto px-4 py-3 rounded-sm bg-cream-surface border border-neutral-200 text-neutral-900 text-xs uppercase tracking-wider font-bold focus:outline-none focus:border-gold"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="ACTIVE">Live Only</option>
-                <option value="CLOSED">Closed Only</option>
+                <option value="CLOSED">Closed Lots</option>
               </select>
             </div>
           </div>
 
-          {/* Category Pills */}
+          {/* Category Filter Pills */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
-            <span className="text-black font-bold flex items-center gap-1 shrink-0">
-              <Filter className="w-3.5 h-3.5 text-cherry" aria-hidden="true" /> Category:
+            <span className="text-neutral-500 font-bold uppercase tracking-wider text-[10px] flex items-center gap-1 shrink-0 mr-2">
+              <Filter className="w-3 h-3 text-gold" aria-hidden="true" /> Filter By:
             </span>
             {categories.map((cat) => (
               <button
                 key={cat}
                 onClick={() => setCategory(cat)}
-                className={`px-3 py-1.5 rounded-md shrink-0 font-semibold border transition-colors ${
-                  category === cat
-                    ? 'bg-cherry text-ivory border-cherry'
-                    : 'bg-white hover:bg-ivory text-black border-box-border'
+                className={`px-3.5 py-1.5 rounded-sm text-xs uppercase tracking-wider font-semibold transition-all shrink-0 ${
+                  category.toLowerCase() === cat.toLowerCase()
+                    ? 'bg-midnight text-white shadow-sm'
+                    : 'bg-cream text-neutral-700 hover:bg-neutral-200 border border-cream-border'
                 }`}
               >
                 {cat}
               </button>
             ))}
           </div>
-        </Card>
+        </div>
 
-        {/* Loading Skeleton States */}
+        {/* Listings Grid */}
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className="bg-ivory rounded-lg p-5 space-y-4 shadow-md border border-box-border">
-                <Skeleton className="h-44 w-full rounded-md bg-neutral-300" />
-                <Skeleton className="h-4 w-3/4 bg-neutral-300" />
-                <Skeleton className="h-3 w-1/2 bg-neutral-300" />
-                <div className="flex justify-between items-center pt-2">
-                  <Skeleton className="h-6 w-20 bg-neutral-300" />
-                  <Skeleton className="h-8 w-24 rounded-md bg-neutral-300" />
-                </div>
-              </div>
-            ))}
+          <div className="py-24 text-center space-y-4">
+            <div className="w-8 h-8 border-2 border-midnight border-t-transparent rounded-full animate-spin mx-auto"></div>
+            <p className="text-xs uppercase tracking-widest text-neutral-500 font-medium">Connecting to distributed ledger...</p>
           </div>
         ) : filteredAuctions.length === 0 ? (
-          /* Empty State: #FCF6F5 box with black text */
-          <Card className="bg-ivory text-black p-16 text-center space-y-4 border border-box-border rounded-lg shadow-md">
-            <h3 className="text-black text-lg font-bold">No auctions listed at the moment.</h3>
-            <p className="text-sm text-neutral-700 max-w-sm mx-auto">
-              Backend data has been cleaned. Publish the first auction listing to start competitive real-time bidding.
-            </p>
-            <div className="pt-2">
-              <Link to="/create-auction" tabIndex={-1}>
-                <Button variant="primary" size="md" className="gap-2">
-                  <Plus className="w-4 h-4 text-ivory" aria-hidden="true" />
-                  Create Auction Listing
-                </Button>
-              </Link>
-            </div>
-          </Card>
+          <div className="bg-white border border-cream-border p-12 text-center rounded-sm space-y-3">
+            <p className="font-serif text-xl font-bold text-neutral-800">No matching auction lots found.</p>
+            <p className="text-xs text-neutral-500">Try adjusting your keyword filter or browse all categories.</p>
+            <button
+              onClick={() => { setSearch(''); setCategory('ALL'); setStatus('ALL'); }}
+              className="mt-2 px-4 py-2 bg-midnight text-white text-xs uppercase tracking-wider font-bold rounded-sm hover:bg-gold hover:text-midnight transition-all"
+            >
+              Reset Filters
+            </button>
+          </div>
         ) : (
-          /* Auctions Grid: #FCF6F5 boxes with black text */
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
             {filteredAuctions.map((item) => (
-              <AuctionCard key={item.id} auction={item} />
+              <AuctionCard key={item.id} auction={item} theme="light" />
             ))}
           </div>
         )}
+
       </div>
     </main>
   );

@@ -40,12 +40,12 @@ export const AdminDashboardPage: React.FC = () => {
 
   if (user?.role !== 'ADMIN') {
     return (
-      <div className="min-h-[calc(100vh-3.5rem)] bg-background flex flex-col items-center justify-center px-4 py-16 text-center">
-        <div className="max-w-md w-full bg-ivory text-black border border-box-border rounded-lg p-8 shadow-md">
-          <ShieldAlert className="w-12 h-12 text-cherry mx-auto mb-4" />
-          <h2 className="text-2xl font-bold text-black mb-2">Access Denied</h2>
-          <p className="text-neutral-700 text-sm mb-6">Administrator privileges required to view this console.</p>
-          <Link to="/" className="px-5 py-2.5 rounded-md bg-cherry text-ivory font-semibold text-sm hover:bg-cherry-hover transition-colors shadow-sm">
+      <div className="min-h-screen bg-cream flex flex-col items-center justify-center px-4 py-16 text-center">
+        <div className="max-w-md w-full bg-white border border-cream-border rounded-sm p-10 shadow-sm space-y-4">
+          <ShieldAlert className="w-10 h-10 text-gold mx-auto mb-2" />
+          <h2 className="font-serif text-2xl font-bold text-neutral-900">Restricted Console</h2>
+          <p className="text-xs text-neutral-500">Administrator credentials are required to view the platform control center.</p>
+          <Link to="/" className="inline-block px-6 py-2.5 rounded-sm bg-midnight hover:bg-gold hover:text-midnight text-white text-xs uppercase tracking-wider font-bold transition-all shadow-sm">
             Back to Home
           </Link>
         </div>
@@ -54,84 +54,85 @@ export const AdminDashboardPage: React.FC = () => {
   }
 
   return (
-    <div className="min-h-[calc(100vh-3.5rem)] bg-background py-10 px-6">
-      <div className="max-w-7xl mx-auto space-y-8">
-        <div className="flex items-center justify-between pb-6 border-b border-ivory/20">
+    <div className="min-h-screen bg-cream text-neutral-900 py-12 px-6 sm:px-8">
+      <div className="max-w-7xl mx-auto space-y-10">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-6 border-b border-cream-border">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-ivory text-black border border-box-border text-xs font-bold mb-2 shadow-sm">
-              <ShieldAlert className="w-3.5 h-3.5 text-cherry" /> Platform Admin Operations
-            </div>
-            <h1 className="text-3xl font-extrabold text-ivory">BidVelocity Control Center</h1>
+            <span className="text-[10px] uppercase tracking-[0.25em] font-bold text-gold block mb-1">
+              Platform Administration
+            </span>
+            <h1 className="font-serif text-3xl sm:text-4xl font-bold text-neutral-900">
+              BidVelocity Control Center
+            </h1>
           </div>
           <button
             onClick={fetchAdminData}
-            className="flex items-center gap-2 px-4 py-2 rounded-md bg-ivory text-black border border-box-border text-xs font-bold hover:bg-ivory/90 transition shadow-sm"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-sm bg-white hover:bg-cream border border-cream-border text-xs uppercase tracking-wider font-bold text-neutral-700 transition-all shadow-sm self-start sm:self-auto"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
           </button>
         </div>
 
-        {/* Metrics Row: #FCF6F5 cards with black text */}
+        {/* Metrics Row: White cards on cream backdrop */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div className="p-6 rounded-lg bg-ivory text-black border border-box-border shadow-md">
-            <div className="flex items-center justify-between text-neutral-700 mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider">Total Users</span>
-              <Users className="w-4 h-4 text-cherry" />
+          <div className="p-6 rounded-sm bg-white border border-cream-border shadow-sm">
+            <div className="flex items-center justify-between text-neutral-500 mb-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider">Total Users</span>
+              <Users className="w-4 h-4 text-gold" />
             </div>
-            <div className="text-3xl font-black font-mono text-black">{users.length}</div>
+            <div className="font-serif text-3xl font-bold text-neutral-900">{users.length}</div>
           </div>
 
-          <div className="p-6 rounded-lg bg-ivory text-black border border-box-border shadow-md">
-            <div className="flex items-center justify-between text-neutral-700 mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider">Total Auctions</span>
-              <Gavel className="w-4 h-4 text-cherry" />
+          <div className="p-6 rounded-sm bg-white border border-cream-border shadow-sm">
+            <div className="flex items-center justify-between text-neutral-500 mb-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider">Active Lots</span>
+              <Gavel className="w-4 h-4 text-gold" />
             </div>
-            <div className="text-3xl font-black font-mono text-black">{auctions.length}</div>
+            <div className="font-serif text-3xl font-bold text-neutral-900">{auctions.length}</div>
           </div>
 
-          <div className="p-6 rounded-lg bg-ivory text-black border border-box-border shadow-md">
-            <div className="flex items-center justify-between text-neutral-700 mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider">Active Listings</span>
-              <span className="w-2.5 h-2.5 rounded-full bg-cherry animate-pulse"></span>
+          <div className="p-6 rounded-sm bg-white border border-cream-border shadow-sm">
+            <div className="flex items-center justify-between text-neutral-500 mb-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider">Live Auctions</span>
+              <span className="w-2 h-2 rounded-full bg-gold animate-pulse"></span>
             </div>
-            <div className="text-3xl font-black font-mono text-black">
+            <div className="font-serif text-3xl font-bold text-neutral-900">
               {auctions.filter(a => a.status === 'ACTIVE').length}
             </div>
           </div>
 
-          <div className="p-6 rounded-lg bg-ivory text-black border border-box-border shadow-md">
-            <div className="flex items-center justify-between text-neutral-700 mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider">Gateway Cluster</span>
-              <Server className="w-4 h-4 text-cherry" />
+          <div className="p-6 rounded-sm bg-white border border-cream-border shadow-sm">
+            <div className="flex items-center justify-between text-neutral-500 mb-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider">Gateway Cluster</span>
+              <Server className="w-4 h-4 text-gold" />
             </div>
-            <div className="text-lg font-black text-black">Port 8080 Active</div>
+            <div className="text-sm font-bold font-mono text-neutral-900">Port 8080 Active</div>
           </div>
         </div>
 
-        {/* Tables: #FCF6F5 cards with black text */}
+        {/* Tables */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* User directory */}
-          <div className="bg-ivory text-black rounded-lg border border-box-border p-6 shadow-md">
-            <h3 className="text-base font-bold text-black mb-4">Registered Platform Accounts</h3>
+          <div className="bg-white rounded-sm border border-cream-border p-8 shadow-sm">
+            <h3 className="font-serif text-xl font-bold text-neutral-900 mb-6">Registered Platform Accounts</h3>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-box-border text-neutral-700">
+                  <tr className="border-b border-cream-border text-neutral-500 uppercase tracking-wider text-[10px]">
                     <th className="py-2.5">ID</th>
                     <th className="py-2.5">Username</th>
                     <th className="py-2.5">Email</th>
                     <th className="py-2.5">Role</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-box-border font-mono">
+                <tbody className="divide-y divide-cream-border font-mono">
                   {users.map((u) => (
                     <tr key={u.id}>
-                      <td className="py-2.5 text-neutral-600">#{u.id}</td>
-                      <td className="py-2.5 font-bold text-black">{u.username}</td>
-                      <td className="py-2.5 text-neutral-700">{u.email}</td>
-                      <td className="py-2.5">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                          u.role === 'ADMIN' ? 'bg-cherry text-ivory border-cherry' : 'bg-white text-black border-box-border'
+                      <td className="py-3 text-neutral-400">#{u.id}</td>
+                      <td className="py-3 font-bold text-neutral-900">{u.username}</td>
+                      <td className="py-3 text-neutral-500">{u.email}</td>
+                      <td className="py-3">
+                        <span className={`px-2 py-0.5 rounded-sm text-[9px] font-bold uppercase tracking-wider border ${
+                          u.role === 'ADMIN' ? 'bg-midnight text-gold border-white/20' : 'bg-cream text-neutral-700 border-cream-border'
                         }`}>
                           {u.role}
                         </span>
@@ -143,33 +144,32 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Auction control */}
-          <div className="bg-ivory text-black rounded-lg border border-box-border p-6 shadow-md">
-            <h3 className="text-base font-bold text-black mb-4">Auction Status & Winner Clearance</h3>
+          <div className="bg-white rounded-sm border border-cream-border p-8 shadow-sm">
+            <h3 className="font-serif text-xl font-bold text-neutral-900 mb-6">Live Auction State</h3>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-box-border text-neutral-700">
-                    <th className="py-2.5">Title</th>
+                  <tr className="border-b border-cream-border text-neutral-500 uppercase tracking-wider text-[10px]">
+                    <th className="py-2.5">Lot Title</th>
                     <th className="py-2.5">Highest Bid</th>
                     <th className="py-2.5">Status</th>
                     <th className="py-2.5 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-box-border">
+                <tbody className="divide-y divide-cream-border">
                   {auctions.map((a) => (
                     <tr key={a.id}>
-                      <td className="py-2.5 font-bold text-black truncate max-w-[150px]">{a.title}</td>
-                      <td className="py-2.5 font-bold font-mono text-cherry">${(a.currentHighestBid || a.startingPrice).toFixed(2)}</td>
-                      <td className="py-2.5">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                          a.status === 'ACTIVE' ? 'bg-cherry text-ivory border-cherry' : 'bg-white text-black border-box-border'
+                      <td className="py-3 font-bold text-neutral-900 truncate max-w-[150px]">{a.title}</td>
+                      <td className="py-3 font-mono font-bold text-neutral-900">${(a.currentHighestBid || a.startingPrice).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                      <td className="py-3">
+                        <span className={`px-2 py-0.5 rounded-sm text-[9px] font-bold uppercase tracking-wider border ${
+                          a.status === 'ACTIVE' ? 'bg-midnight text-gold border-white/20' : 'bg-cream text-neutral-600 border-cream-border'
                         }`}>
                           {a.status}
                         </span>
                       </td>
-                      <td className="py-2.5 text-right">
-                        <Link to={`/auctions/${a.id}`} className="text-black font-bold hover:underline">
+                      <td className="py-3 text-right">
+                        <Link to={`/auctions/${a.id}`} className="text-xs uppercase tracking-wider font-bold text-gold hover:underline">
                           Audit →
                         </Link>
                       </td>

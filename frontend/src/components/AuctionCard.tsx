@@ -1,13 +1,14 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import type { AuctionItem } from '../types';
-import { Clock, TrendingUp, Tag } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 
 interface Props {
   auction: AuctionItem;
+  theme?: 'light' | 'dark';
 }
 
-export const AuctionCard: React.FC<Props> = ({ auction }) => {
+export const AuctionCard: React.FC<Props> = ({ auction, theme = 'light' }) => {
   const startingPrice = auction.startingPrice ?? 0;
   const currentPrice = (auction.currentHighestBid && auction.currentHighestBid > 0) 
     ? auction.currentHighestBid 
@@ -16,82 +17,88 @@ export const AuctionCard: React.FC<Props> = ({ auction }) => {
       : startingPrice;
 
   const isLive = auction.status === 'ACTIVE';
-  const isClosed = auction.status === 'CLOSED';
-
-  const defaultImg = 'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=600&q=80';
+  const defaultImg = 'https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=800&q=80';
   const img = auction.imageUrl || defaultImg;
 
+  // Calculate remaining time string like "0d 07h 23m"
+  const getTimeRemaining = (endTime: string) => {
+    const total = Date.parse(endTime) - Date.now();
+    if (total <= 0) return 'Closed';
+    const days = Math.floor(total / (1000 * 60 * 60 * 24));
+    const hours = Math.floor((total / (1000 * 60 * 60)) % 24);
+    const minutes = Math.floor((total / 1000 / 60) % 60);
+    return `${days}d ${String(hours).padStart(2, '0')}h ${String(minutes).padStart(2, '0')}m`;
+  };
+
+  const isDark = theme === 'dark';
+
   return (
-    <div className="bg-ivory text-black rounded-lg overflow-hidden flex flex-col justify-between shadow-md border border-box-border">
-      <div className="relative h-44 bg-white border-b border-box-border overflow-hidden">
+    <div className={`rounded-sm overflow-hidden flex flex-col justify-between transition-all duration-300 group ${
+      isDark 
+        ? 'bg-midnight-card border border-white/10 text-white shadow-xl hover:border-gold/50' 
+        : 'bg-white border border-cream-border text-cream-text shadow-sm hover:shadow-md'
+    }`}>
+      {/* Product Image Frame */}
+      <div className="relative h-60 w-full overflow-hidden bg-neutral-900">
         <img
           src={img}
           alt={auction.title}
           onError={(e) => {
             (e.target as HTMLImageElement).src = defaultImg;
           }}
-          className="w-full h-full object-cover"
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
         />
-        <div className="absolute top-2.5 left-2.5">
-          <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-ivory text-black border border-box-border flex items-center gap-1 shadow-sm">
-            <Tag className="w-3 h-3 text-cherry" />
-            {auction.category}
+        
+        {/* Live Badge top left */}
+        <div className="absolute top-3 left-3">
+          <span className="px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest bg-midnight/90 text-white border border-white/20 backdrop-blur-sm flex items-center gap-1.5">
+            <span className={`w-1.5 h-1.5 rounded-full ${isLive ? 'bg-gold animate-pulse' : 'bg-neutral-500'}`} />
+            {auction.status}
           </span>
-        </div>
-        <div className="absolute top-2.5 right-2.5">
-          {isLive && (
-            <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-cherry text-ivory flex items-center gap-1.5 shadow-sm">
-              <span className="w-1.5 h-1.5 rounded-full bg-ivory animate-pulse"></span>
-              Live
-            </span>
-          )}
-          {isClosed && (
-            <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-ivory border border-box-border text-neutral-700">
-              Closed
-            </span>
-          )}
         </div>
       </div>
 
-      <div className="p-5 flex-1 flex flex-col justify-between space-y-4 text-black">
+      {/* Card Content */}
+      <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
         <div>
-          <h3 className="font-bold text-base text-black line-clamp-1 mb-1">
+          <span className="text-[10px] uppercase tracking-[0.2em] font-semibold text-gold block mb-1">
+            {auction.category}
+          </span>
+          <h3 className={`font-serif text-lg font-bold line-clamp-1 ${isDark ? 'text-white' : 'text-neutral-900'}`}>
             {auction.title}
           </h3>
-          <p className="text-xs text-neutral-700 line-clamp-2">
-            {auction.description}
-          </p>
         </div>
 
-        <div className="space-y-3 pt-3 border-t border-box-border text-black">
-          <div className="flex items-center justify-between text-xs text-neutral-800">
-            <div className="flex items-center gap-1 font-mono">
-              <Clock className="w-3.5 h-3.5 text-cherry" />
-              <span>Ends: {new Date(auction.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-            </div>
-            <div className="flex items-center gap-1 font-mono font-medium">
-              <TrendingUp className="w-3.5 h-3.5 text-cherry" />
-              <span>{auction.bidCount ?? 0} bids</span>
-            </div>
-          </div>
-
-          <div className="flex items-end justify-between pt-1">
+        {/* Pricing and Time Remaining grid */}
+        <div className="pt-2 border-t border-neutral-100 dark:border-white/10 space-y-3">
+          <div className="flex items-center justify-between text-xs">
             <div>
-              <span className="text-[11px] uppercase tracking-wider text-neutral-600 font-semibold block">
-                {auction.currentHighestBid ? 'Current Bid' : 'Starting Price'}
+              <span className="text-[10px] uppercase tracking-wider text-neutral-400 font-medium block">
+                Current bid
               </span>
-              <span className="text-xl font-bold font-mono text-black">
-                ${currentPrice.toFixed(2)}
+              <span className={`text-sm font-bold font-mono ${isDark ? 'text-white' : 'text-neutral-900'}`}>
+                ${currentPrice.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
               </span>
             </div>
 
-            <Link
-              to={`/auctions/${auction.id}`}
-              className="px-4 py-2 rounded-md text-xs font-semibold bg-cherry text-ivory hover:bg-cherry-hover transition-colors shadow-sm"
-            >
-              View Auction
-            </Link>
+            <div className="text-right">
+              <span className="text-[10px] uppercase tracking-wider text-neutral-400 font-medium block">
+                Time remaining
+              </span>
+              <span className="text-xs font-mono font-medium text-neutral-500 dark:text-neutral-300">
+                {getTimeRemaining(auction.endTime)}
+              </span>
+            </div>
           </div>
+
+          {/* Action Button */}
+          <Link
+            to={`/auctions/${auction.id}`}
+            className="w-full py-2.5 px-4 text-xs uppercase tracking-[0.15em] font-bold bg-midnight hover:bg-gold hover:text-midnight text-white transition-all flex items-center justify-center gap-2 rounded-sm"
+          >
+            <span>View Auction</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
       </div>
     </div>

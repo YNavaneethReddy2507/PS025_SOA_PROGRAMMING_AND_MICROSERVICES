@@ -1,0 +1,1 @@
+window['__canva_website_bootstrap__'] = JSON.parse('{"A":"DAHcOtxVcxs","B":"eyJhbGciOiJkaXIiLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoia2lkLTE3Nzg0NzAzNjEzOTQifQ..gkrSh6ZQpG3JTpmS.wMOL4QyZyqJwpnViBpS4KST9ajaXIGsjPsZ2DOdRAtIgRxWlVx30cdL66uvGCAy5ZMhZroI0Qg.rmgbCpXwaA-QDtYbSKedAw"}');

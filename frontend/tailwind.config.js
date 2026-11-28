@@ -7,41 +7,51 @@ export default {
   theme: {
     extend: {
       colors: {
-        background: '#990011',
-        surface: '#FCF6F5',
-        border: '#FCF6F5',
-        foreground: '#FCF6F5',
-        cherry: {
-          DEFAULT: '#990011',
-          hover: '#80000E',
+        midnight: {
+          DEFAULT: '#0D131F',
+          dark: '#070A11',
+          navy: '#0D131F',
+          surface: '#121A2A',
+          card: '#162034',
+          border: 'rgba(255, 255, 255, 0.12)',
+          text: '#F3F4F6',
+          muted: '#9CA3AF',
         },
-        ivory: {
-          DEFAULT: '#FCF6F5',
-          box: '#FCF6F5',
+        gold: {
+          DEFAULT: '#C5A880',
+          light: '#D9C1A0',
+          dark: '#AB8B61',
+          hover: '#B5966E',
+          surface: '#FBF8F3',
+          border: 'rgba(197, 168, 128, 0.35)',
         },
-        box: {
-          DEFAULT: '#FCF6F5',
-          text: '#000000',
-          muted: '#444444',
-          border: '#E8DEDD',
-        }
-      },
-      borderRadius: {
-        DEFAULT: '8px',
-        sm: '6px',
-        md: '8px',
-        lg: '8px',
-        xl: '8px',
+        cream: {
+          DEFAULT: '#F7F4EE',
+          surface: '#FFFFFF',
+          card: '#FFFFFF',
+          border: '#E8E3D9',
+          muted: '#6B7280',
+          text: '#111827',
+          dark: '#ECE7DC',
+        },
+        background: '#0D131F',
+        foreground: '#F7F4EE',
       },
       fontFamily: {
-        sans: ['Geist', 'sans-serif'],
-        mono: ['Geist Mono', 'monospace'],
+        serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'monospace'],
       },
-      transitionDuration: {
-        DEFAULT: '200ms',
+      borderRadius: {
+        DEFAULT: '4px',
+        sm: '2px',
+        md: '4px',
+        lg: '6px',
+        xl: '8px',
       },
-      transitionTimingFunction: {
-        DEFAULT: 'ease',
+      letterSpacing: {
+        widest: '0.2em',
+        tightest: '-0.02em',
       }
     },
   },

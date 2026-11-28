@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../api/client';
-import { Gavel, AlertCircle, ArrowRight, CheckCircle } from 'lucide-react';
-import { Button, Input, Card } from '../components/ui';
+import { AlertCircle, ArrowRight, CheckCircle } from 'lucide-react';
 
 export const RegisterPage: React.FC = () => {
   const [username, setUsername] = useState('');
@@ -41,107 +40,126 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <main className="min-h-[calc(100vh-3.5rem)] bg-background flex items-center justify-center px-4 py-12">
-      <Card className="max-w-md w-full bg-ivory text-black border border-box-border p-8 shadow-md rounded-lg">
+    <main className="min-h-screen bg-cream flex items-center justify-center px-6 py-16">
+      <div className="max-w-md w-full bg-white border border-cream-border p-10 shadow-sm rounded-sm space-y-8">
         
-        <div className="text-center mb-6">
-          <div className="w-10 h-10 rounded-md bg-cherry flex items-center justify-center mx-auto mb-3 text-ivory shadow-sm">
-            <Gavel className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <h1 className="text-xl font-bold tracking-tight text-black">Create Account</h1>
-          <p className="text-xs text-neutral-700 mt-1">Join BidVelocity real-time bidding network</p>
+        <div className="text-center space-y-2">
+          <span className="font-serif text-2xl tracking-[0.25em] uppercase text-gold font-bold block">
+            BidVelocity
+          </span>
+          <span className="text-[9px] tracking-[0.3em] uppercase text-neutral-400 font-medium block">
+            Discover. Bid. Win.
+          </span>
+          <h1 className="font-serif text-2xl font-bold text-neutral-900 pt-3">Register Account</h1>
+          <p className="text-xs text-neutral-500">Join our exclusive distributed bidding network</p>
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-md bg-white border border-cherry text-cherry text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <div className="p-3.5 rounded-sm bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2 font-medium">
+            <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
         {success && (
-          <div className="mb-4 p-3 rounded-md bg-white border border-black text-black text-xs flex items-center gap-2">
-            <CheckCircle className="w-4 h-4 shrink-0 text-black" aria-hidden="true" />
-            <span className="font-semibold">Registration successful! Redirecting to login...</span>
+          <div className="p-3.5 rounded-sm bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 font-medium">
+            <CheckCircle className="w-4 h-4 shrink-0" />
+            <span>Registration successful! Redirecting to login...</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Input
-            label="Username"
-            required
-            type="text"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder="e.g. buyer 1"
-          />
-
-          <Input
-            label="Email"
-            required
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="buyer1@auction.com"
-          />
-
-          <Input
-            label="Password"
-            required
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
-          />
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="space-y-1.5">
+            <label className="block text-xs uppercase tracking-wider font-bold text-neutral-700">
+              Username
+            </label>
+            <input
+              type="text"
+              required
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="e.g. NavaneethReddy"
+              className="w-full px-4 py-3 rounded-sm bg-cream-surface border border-neutral-300 text-neutral-900 text-sm focus:outline-none focus:border-gold transition-colors"
+            />
+          </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-black">Account Role</label>
-            <div className="grid grid-cols-2 gap-2">
+            <label className="block text-xs uppercase tracking-wider font-bold text-neutral-700">
+              Email Address
+            </label>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="collector@domain.com"
+              className="w-full px-4 py-3 rounded-sm bg-cream-surface border border-neutral-300 text-neutral-900 text-sm focus:outline-none focus:border-gold transition-colors"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-xs uppercase tracking-wider font-bold text-neutral-700">
+              Password
+            </label>
+            <input
+              type="password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="w-full px-4 py-3 rounded-sm bg-cream-surface border border-neutral-300 text-neutral-900 text-sm focus:outline-none focus:border-gold transition-colors"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-xs uppercase tracking-wider font-bold text-neutral-700">
+              Participation Role
+            </label>
+            <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setRole('BUYER')}
-                className={`py-2 rounded-md text-xs font-semibold border transition-colors shadow-sm ${
+                className={`py-2.5 rounded-sm text-xs uppercase tracking-wider font-bold border transition-all ${
                   role === 'BUYER'
-                    ? 'bg-cherry text-ivory border-cherry font-bold'
-                    : 'bg-white border-box-border text-black hover:border-black'
+                    ? 'bg-midnight text-white border-midnight shadow-sm'
+                    : 'bg-cream border-cream-border text-neutral-600 hover:text-neutral-900'
                 }`}
               >
-                Buyer
+                Bidder / Collector
               </button>
               <button
                 type="button"
                 onClick={() => setRole('SELLER')}
-                className={`py-2 rounded-md text-xs font-semibold border transition-colors shadow-sm ${
+                className={`py-2.5 rounded-sm text-xs uppercase tracking-wider font-bold border transition-all ${
                   role === 'SELLER'
-                    ? 'bg-cherry text-ivory border-cherry font-bold'
-                    : 'bg-white border-box-border text-black hover:border-black'
+                    ? 'bg-midnight text-white border-midnight shadow-sm'
+                    : 'bg-cream border-cream-border text-neutral-600 hover:text-neutral-900'
                 }`}
               >
-                Seller
+                Consignor / Seller
               </button>
             </div>
           </div>
 
           <div className="pt-2">
-            <Button
+            <button
               type="submit"
-              size="lg"
-              isLoading={loading}
-              className="w-full gap-2 bg-cherry text-ivory hover:bg-cherry-hover font-semibold"
+              disabled={loading}
+              className="w-full py-3.5 bg-midnight hover:bg-gold hover:text-midnight text-white text-xs uppercase tracking-[0.2em] font-bold rounded-sm transition-all shadow-md flex items-center justify-center gap-2"
             >
-              Complete Registration
-              <ArrowRight className="w-4 h-4 text-ivory" aria-hidden="true" />
-            </Button>
+              <span>{loading ? 'Creating Account...' : 'Complete Registration'}</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
           </div>
         </form>
 
-        <div className="mt-6 border-t border-box-border pt-4 text-center text-xs text-neutral-700">
+        <div className="border-t border-cream-border pt-6 text-center text-xs text-neutral-500">
           Already registered?{' '}
-          <Link to="/login" className="text-black font-bold hover:underline">
+          <Link to="/login" className="text-neutral-900 font-bold hover:text-gold transition-colors">
             Sign In
           </Link>
         </div>
-      </Card>
+      </div>
     </main>
   );
 };
