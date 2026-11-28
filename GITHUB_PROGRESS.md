@@ -21,12 +21,12 @@
 | **M07** | **Payment & Escrow Wallet Service** | Digital wallet initialization, deposit funds, balance checks, transaction ledger, idempotent winner payment settlement, port `8084`. | **COMPLETED** | `99f8af9` |
 | **M08** | **Inter-Service Integration & End-to-End Resilience** | OpenFeign clients, error decoders, centralized exception handling, 160/160 unit & integration tests passing across all 7 projects. | **COMPLETED** | `99f8af9` |
 | **M09** | **Real-Time WebSocket / STOMP Bidding Engine** | WebSocket STOMP broker, `/topic/auctions/{id}/bids` topic broadcast on bid acceptance/closure, Gateway `/ws/**` ingress route. | **COMPLETED** | `e1d48c9` |
-| **M10** | **Frontend Foundation (Vite + React + TS + Tailwind)** | Scaffolding in `frontend/`, Tailwind design system (Navy accents, electric blue), Axios API client with auth interceptor, React Router setup, WebAssembly fallback for WDAC. | **COMPLETED** | `9d7b6c7` |
-| **M11** | **Frontend Public Experience (Home & Explore)** | BidVelocity landing page (Hero, live highlights, ending soon, stats, FAQ), Auction Explorer with search, category filters, and sorting. | **COMPLETED** | Pending |
-| **M12** | **Frontend Real-Time Auction Details & Bidding** | Detailed item gallery, countdown timer, live highest bid card, real-time bid placement form, dynamic bid history ledger, STOMP WebSocket sync. | **COMPLETED** | Pending |
-| **M13** | **Frontend User Portals & Payments** | Register & Login forms, Create Auction with validation, My Bids, My Auctions, Won Auctions, Digital Wallet & Payment Checkout. | **COMPLETED** | Pending |
-| **M14** | **Frontend Administrator Dashboard** | User directory, role assignment, auction moderation, system activity logs, financial transaction monitoring. | **COMPLETED** | Pending |
-| **M15** | **Production Containerization & Final Delivery** | Multi-stage Dockerfiles for all microservices & frontend, `docker-compose.yml`, full test verification, comprehensive `README.md`. | Pending | Pending |
+| **M10** | **Frontend Foundation (Vite + React + TS + Tailwind)** | Scaffolding in `frontend/`, Tailwind design system (`#990011` Cherry background, `#FCF6F5` Ivory boxes, black text), Axios API client with auth interceptor, React Router setup, WebAssembly fallback for WDAC. | **COMPLETED** | `9d7b6c7` |
+| **M11** | **Frontend Public Experience (Home & Explore)** | BidVelocity landing page (Hero, live highlights, ending soon, stats, FAQ), Auction Explorer with search, category filters, and sorting. | **COMPLETED** | `48357c6` |
+| **M12** | **Frontend Real-Time Auction Details & Bidding** | Detailed item gallery, countdown timer, live highest bid card, real-time bid placement form, dynamic bid history ledger, STOMP WebSocket sync. | **COMPLETED** | `d87f259` |
+| **M13** | **Frontend User Portals & Payments** | Register & Login forms, Create Auction with mandatory item photo upload, My Bids, My Auctions, Won Auctions, Digital Wallet & Payment Checkout. | **COMPLETED** | `7314fe3` |
+| **M14** | **Frontend Administrator Dashboard** | User directory, role assignment, auction moderation, system activity logs, financial transaction monitoring. | **COMPLETED** | `ef0b59b` |
+| **M15** | **Production Containerization & Final Delivery** | Multi-stage Dockerfile for React/Nginx, multi-service `docker-compose.yml`, strict cherry/ivory design system, 160/160 passing tests, production delivery. | **COMPLETED** | `HEAD` |
 
 ---
 

@@ -5,31 +5,26 @@
 @tailwind utilities;
 
 :root {
-  --background: #FCF6F5;
-  --surface: #FFFFFF;
-  --border: #EBDCDA;
-  --foreground: #2A080C;
-  --muted: #785A5D;
-  --accent: #990011;
-  --accent-hover: #7F000E;
+  --background: #990011;
+  --surface: #FCF6F5;
+  --border: #FCF6F5;
+  --foreground: #FCF6F5;
+  --box-bg: #FCF6F5;
+  --box-text: #000000;
   --cherry: #990011;
   --ivory: #FCF6F5;
-}
-
-* {
-  border-color: var(--border);
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: var(--background);
-  color: var(--foreground);
+  background-color: #990011;
+  color: #FCF6F5;
   font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
 ::selection {
-  background-color: #990011;
-  color: #FCF6F5;
+  background-color: #FCF6F5;
+  color: #000000;
 }

@@ -134,6 +134,17 @@ services:
     networks:
       - auction-network
 
+  frontend:
+    build:
+      context: ./frontend
+    container_name: auction-frontend
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      - api-gateway
+    networks:
+      - auction-network
+
 volumes:
   mysql-data:
 

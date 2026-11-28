@@ -100,47 +100,47 @@ export const CreateAuctionPage: React.FC = () => {
   };
 
   return (
-    <main className="min-h-[calc(100vh-3.5rem)] bg-background py-16 px-4 sm:px-6 lg:px-8">
+    <main className="min-h-[calc(100vh-3.5rem)] bg-cherry text-ivory py-16 px-4 sm:px-6 lg:px-8">
       <div className="max-w-2xl mx-auto space-y-6">
         
         {/* Navigation Link */}
         <div>
           <Link
             to="/auctions"
-            className="inline-flex items-center gap-2 text-sm text-muted hover:text-cherry transition-colors"
+            className="inline-flex items-center gap-2 text-sm text-ivory/90 hover:text-ivory transition-colors font-medium"
           >
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            <ArrowLeft className="w-4 h-4 text-ivory" aria-hidden="true" />
             Back to listings
           </Link>
         </div>
 
-        {/* Card Container */}
-        <Card className="shadow-none border-border">
+        {/* Card Container: #FCF6F5 box with black text */}
+        <Card className="bg-ivory text-black border border-box-border rounded-lg p-8 shadow-md">
           
-          <CardHeader>
-            <CardTitle>Create Auction Listing</CardTitle>
-            <CardDescription>
+          <CardHeader className="border-b border-box-border text-black">
+            <CardTitle className="text-black font-bold text-xl">Create Auction Listing</CardTitle>
+            <CardDescription className="text-neutral-700">
               Publish an item with verified metadata and mandatory item photography.
             </CardDescription>
           </CardHeader>
 
-          <CardContent className="space-y-6">
+          <CardContent className="space-y-6 text-black">
 
             {error && (
-              <div className="p-3.5 rounded-md bg-cherry-50 border border-cherry-100 text-cherry text-sm flex items-start gap-2.5">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="p-3.5 rounded-md bg-red-100 border border-red-300 text-red-700 text-sm flex items-start gap-2.5 font-medium">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" aria-hidden="true" />
                 <span>{error}</span>
               </div>
             )}
 
             {success && (
-              <div className="p-3.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-start gap-2.5">
-                <CheckCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="p-3.5 rounded-md bg-emerald-100 border border-emerald-300 text-emerald-800 text-sm flex items-start gap-2.5 font-medium">
+                <CheckCircle className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" aria-hidden="true" />
                 <span>Listing created successfully. Navigating to auction page...</span>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form onSubmit={handleSubmit} className="space-y-6 text-black">
               
               {/* Title */}
               <Input
@@ -152,8 +152,8 @@ export const CreateAuctionPage: React.FC = () => {
               />
 
               {/* Description */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-medium text-foreground">
+              <div className="space-y-1.5 text-black">
+                <label className="block text-xs font-semibold text-black">
                   Description <span className="text-cherry">*</span>
                 </label>
                 <textarea
@@ -162,30 +162,30 @@ export const CreateAuctionPage: React.FC = () => {
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Include specifications, condition, provenance, and included certificates..."
-                  className="w-full px-3.5 py-2 rounded-lg bg-surface border border-border text-foreground text-sm placeholder:text-muted transition-colors focus:outline-none focus:border-cherry focus:ring-2 focus:ring-cherry/20"
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-box-border text-black text-sm placeholder:text-neutral-500 transition-colors focus:outline-none focus:border-cherry"
                 />
               </div>
 
               {/* Mandatory Item Image Upload Feature */}
-              <div className="p-5 rounded-lg bg-background border border-border space-y-4">
+              <div className="p-5 rounded-lg bg-white border border-box-border space-y-4 text-black">
                 <div className="flex items-center justify-between">
                   <div>
-                    <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-black flex items-center gap-1.5">
                       <ImageIcon className="w-4 h-4 text-cherry" aria-hidden="true" />
                       Item Photography <span className="text-cherry">*</span>
                     </span>
-                    <span className="text-xs text-muted block mt-0.5">
+                    <span className="text-xs text-neutral-600 block mt-0.5 font-normal">
                       Clear item photograph is strictly required for verification.
                     </span>
                   </div>
                   
                   {/* Switch between file upload and URL */}
-                  <div className="flex border border-border rounded-md text-xs overflow-hidden">
+                  <div className="flex border border-box-border rounded-md text-xs overflow-hidden">
                     <button
                       type="button"
                       onClick={() => setImageInputMode('upload')}
-                      className={`px-3 py-1 font-medium transition-colors ${
-                        imageInputMode === 'upload' ? 'bg-cherry text-ivory font-semibold' : 'text-muted hover:text-foreground bg-surface'
+                      className={`px-3 py-1 font-semibold transition-colors ${
+                        imageInputMode === 'upload' ? 'bg-cherry text-ivory' : 'text-black hover:bg-neutral-100 bg-white'
                       }`}
                     >
                       Upload File
@@ -193,8 +193,8 @@ export const CreateAuctionPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setImageInputMode('url')}
-                      className={`px-3 py-1 font-medium transition-colors ${
-                        imageInputMode === 'url' ? 'bg-cherry text-ivory font-semibold' : 'text-muted hover:text-foreground bg-surface'
+                      className={`px-3 py-1 font-semibold transition-colors ${
+                        imageInputMode === 'url' ? 'bg-cherry text-ivory' : 'text-black hover:bg-neutral-100 bg-white'
                       }`}
                     >
                       Image URL
@@ -206,32 +206,32 @@ export const CreateAuctionPage: React.FC = () => {
                 {imageInputMode === 'upload' ? (
                   <div>
                     {imagePreview ? (
-                      <div className="relative border border-border rounded-lg overflow-hidden bg-surface p-2.5 flex items-center justify-between">
+                      <div className="relative border border-box-border rounded-lg overflow-hidden bg-ivory p-2.5 flex items-center justify-between">
                         <div className="flex items-center gap-3">
                           <img
                             src={imagePreview}
                             alt="Preview of item"
-                            className="w-16 h-16 object-cover rounded-md border border-border"
+                            className="w-16 h-16 object-cover rounded-md border border-box-border"
                           />
                           <div className="text-xs">
-                            <span className="font-medium text-foreground block">Image Attached</span>
-                            <span className="text-muted">Ready for publication</span>
+                            <span className="font-bold text-black block">Image Attached</span>
+                            <span className="text-neutral-700">Ready for publication</span>
                           </div>
                         </div>
                         <button
                           type="button"
                           onClick={clearImage}
-                          className="p-1.5 rounded-md border border-border text-muted hover:text-cherry transition-colors"
+                          className="p-1.5 rounded-md border border-box-border text-black hover:bg-white transition-colors"
                           aria-label="Remove uploaded image"
                         >
                           <X className="w-4 h-4" aria-hidden="true" />
                         </button>
                       </div>
                     ) : (
-                      <label className="border border-dashed border-border rounded-lg p-6 flex flex-col items-center justify-center cursor-pointer hover:border-cherry transition-colors bg-surface">
+                      <label className="border border-dashed border-box-border rounded-lg p-6 flex flex-col items-center justify-center cursor-pointer hover:border-cherry transition-colors bg-ivory">
                         <Upload className="w-6 h-6 text-cherry mb-2" aria-hidden="true" />
-                        <span className="text-sm font-medium text-foreground">Click to upload item image</span>
-                        <span className="text-xs text-muted mt-1">PNG, JPG, or WebP up to 5MB</span>
+                        <span className="text-sm font-semibold text-black">Click to upload item image</span>
+                        <span className="text-xs text-neutral-600 mt-1">PNG, JPG, or WebP up to 5MB</span>
                         <input
                           type="file"
                           accept="image/*"
@@ -254,14 +254,14 @@ export const CreateAuctionPage: React.FC = () => {
                       placeholder="https://example.com/item-photo.jpg"
                     />
                     {imagePreview && (
-                      <div className="mt-3 flex items-center gap-3 p-2.5 rounded-lg border border-border bg-surface">
+                      <div className="mt-3 flex items-center gap-3 p-2.5 rounded-lg border border-box-border bg-ivory">
                         <img
                           src={imagePreview}
                           alt="Preview from URL"
-                          className="w-12 h-12 object-cover rounded-md border border-border"
+                          className="w-12 h-12 object-cover rounded-md border border-box-border"
                           onError={() => setImagePreview(null)}
                         />
-                        <span className="text-xs text-muted">Preview verified from URL</span>
+                        <span className="text-xs text-neutral-800 font-medium">Preview verified from URL</span>
                       </div>
                     )}
                   </div>
@@ -269,13 +269,13 @@ export const CreateAuctionPage: React.FC = () => {
               </div>
 
               {/* Category & Duration */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-black">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-foreground">Category</label>
+                  <label className="block text-xs font-semibold text-black">Category</label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-lg bg-surface border border-border text-foreground text-sm focus:outline-none focus:border-cherry focus:ring-2 focus:ring-cherry/20"
+                    className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-box-border text-black text-sm focus:outline-none focus:border-cherry font-medium"
                   >
                     <option value="Luxury">Luxury & Jewelry</option>
                     <option value="Watches">Timepieces</option>
@@ -288,11 +288,11 @@ export const CreateAuctionPage: React.FC = () => {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-medium text-foreground">Duration</label>
+                  <label className="block text-xs font-semibold text-black">Duration</label>
                   <select
                     value={durationMinutes}
                     onChange={(e) => setDurationMinutes(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-lg bg-surface border border-border text-foreground text-sm focus:outline-none focus:border-cherry focus:ring-2 focus:ring-cherry/20"
+                    className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-box-border text-black text-sm focus:outline-none focus:border-cherry font-medium"
                   >
                     <option value="15">15 Minutes (Fast Test)</option>
                     <option value="60">1 Hour</option>
@@ -328,13 +328,14 @@ export const CreateAuctionPage: React.FC = () => {
                 />
               </div>
 
-              {/* Submit Button */}
+              {/* Submit Button: #990011 button with #FCF6F5 text */}
               <div className="pt-2">
                 <Button
                   type="submit"
+                  variant="primary"
                   size="lg"
                   isLoading={loading}
-                  className="w-full gap-2"
+                  className="w-full gap-2 text-ivory font-bold"
                 >
                   Publish Auction Listing
                   <ArrowRight className="w-4 h-4 text-ivory" aria-hidden="true" />

@@ -7,27 +7,23 @@ export default {
   theme: {
     extend: {
       colors: {
-        background: 'var(--background)',
-        surface: 'var(--surface)',
-        border: 'var(--border)',
-        foreground: 'var(--foreground)',
-        muted: 'var(--muted)',
-        accent: {
-          DEFAULT: '#990011',
-          hover: '#7F000E',
-        },
+        background: '#990011',
+        surface: '#FCF6F5',
+        border: '#FCF6F5',
+        foreground: '#FCF6F5',
         cherry: {
           DEFAULT: '#990011',
-          hover: '#7F000E',
-          50: '#FDF2F2',
-          100: '#FDE6E7',
-          500: '#990011',
-          900: '#4A0008',
+          hover: '#80000E',
         },
         ivory: {
           DEFAULT: '#FCF6F5',
-          surface: '#FFFFFF',
-          border: '#EBDCDA',
+          box: '#FCF6F5',
+        },
+        box: {
+          DEFAULT: '#FCF6F5',
+          text: '#000000',
+          muted: '#444444',
+          border: '#E8DEDD',
         }
       },
       borderRadius: {

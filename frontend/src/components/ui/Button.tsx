@@ -1,21 +1,22 @@
 import React from 'react';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+  variant?: 'primary' | 'ivory' | 'secondary' | 'outline' | 'ghost' | 'danger';
   size?: 'sm' | 'md' | 'lg';
   isLoading?: boolean;
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className = '', variant = 'primary', size = 'md', isLoading = false, disabled, children, ...props }, ref) => {
-    const baseStyles = 'inline-flex items-center justify-center font-medium rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cherry focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98] select-none';
+    const baseStyles = 'inline-flex items-center justify-center font-medium rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98] select-none';
 
     const variants = {
-      primary: 'bg-cherry text-ivory hover:bg-cherry-hover shadow-sm',
-      secondary: 'bg-surface text-foreground border border-border hover:bg-background',
-      outline: 'border border-border text-foreground hover:bg-surface hover:border-cherry',
-      ghost: 'text-muted hover:text-foreground hover:bg-surface',
-      danger: 'bg-red-600 text-white hover:bg-red-700 shadow-sm',
+      primary: 'bg-cherry text-ivory hover:bg-cherry-hover shadow-sm focus-visible:ring-ivory',
+      ivory: 'bg-ivory text-black hover:bg-ivory/90 shadow-sm font-semibold focus-visible:ring-black',
+      secondary: 'bg-white text-black border border-box-border hover:bg-ivory',
+      outline: 'border border-ivory text-ivory hover:bg-ivory hover:text-black',
+      ghost: 'text-ivory hover:bg-cherry-hover',
+      danger: 'bg-red-700 text-white hover:bg-red-800',
     };
 
     const sizes = {
