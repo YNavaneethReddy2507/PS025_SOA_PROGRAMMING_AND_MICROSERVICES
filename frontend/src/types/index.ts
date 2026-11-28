@@ -13,9 +13,12 @@ export interface AuctionItem {
   category: string;
   startingPrice: number;
   currentHighestBid?: number;
+  currentPrice?: number;
   currentHighestBidderId?: number;
   currentHighestBidderName?: string;
-  minIncrement: number;
+  minIncrement?: number;
+  minBidIncrement?: number;
+  minimumIncrement?: number;
   sellerId: number;
   sellerName?: string;
   status: 'UPCOMING' | 'ACTIVE' | 'CLOSED' | 'CANCELLED';

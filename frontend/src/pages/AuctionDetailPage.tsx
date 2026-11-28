@@ -111,7 +111,13 @@ export const AuctionDetailPage: React.FC = () => {
       return;
     }
 
-    const minAllowed = (auction?.currentHighestBid || auction?.startingPrice || 0) + (auction?.minIncrement || 1);
+    const minInc = auction?.minIncrement ?? auction?.minBidIncrement ?? auction?.minimumIncrement ?? 1;
+    const current = (auction?.currentHighestBid && auction.currentHighestBid > 0) 
+      ? auction.currentHighestBid 
+      : (auction?.currentPrice && auction.currentPrice > 0) 
+        ? auction.currentPrice 
+        : (auction?.startingPrice ?? 0);
+    const minAllowed = current + minInc;
     if (amount < minAllowed) {
       setErrorMsg(`Bid must be at least $${minAllowed.toFixed(2)}`);
       return;
@@ -160,10 +166,14 @@ export const AuctionDetailPage: React.FC = () => {
     );
   }
 
-  const currentPrice = auction.currentHighestBid && auction.currentHighestBid > 0 
+  const startingPrice = auction.startingPrice ?? 0;
+  const currentPrice = (auction.currentHighestBid && auction.currentHighestBid > 0) 
     ? auction.currentHighestBid 
-    : auction.startingPrice;
-  const minNextBid = currentPrice + (auction.minIncrement || 1);
+    : (auction.currentPrice && auction.currentPrice > 0)
+      ? auction.currentPrice
+      : startingPrice;
+  const minIncrement = auction.minIncrement ?? auction.minBidIncrement ?? auction.minimumIncrement ?? 1;
+  const minNextBid = currentPrice + minIncrement;
   const isLive = auction.status === 'ACTIVE';
 
   return (
@@ -193,6 +203,9 @@ export const AuctionDetailPage: React.FC = () => {
                 <img
                   src={auction.imageUrl || 'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=1200&q=80'}
                   alt={auction.title}
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=1200&q=80';
+                  }}
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute top-3 left-3">
@@ -212,11 +225,11 @@ export const AuctionDetailPage: React.FC = () => {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-md bg-white border border-box-border text-xs">
                   <div>
                     <span className="text-neutral-600 block mb-1">Starting Price</span>
-                    <span className="text-black font-bold font-mono text-sm">${auction.startingPrice.toFixed(2)}</span>
+                    <span className="text-black font-bold font-mono text-sm">${startingPrice.toFixed(2)}</span>
                   </div>
                   <div>
                     <span className="text-neutral-600 block mb-1">Min Increment</span>
-                    <span className="text-black font-bold font-mono text-sm">+${auction.minIncrement.toFixed(2)}</span>
+                    <span className="text-black font-bold font-mono text-sm">+${minIncrement.toFixed(2)}</span>
                   </div>
                   <div>
                     <span className="text-neutral-600 block mb-1">Seller</span>
@@ -333,7 +346,7 @@ export const AuctionDetailPage: React.FC = () => {
                       onClick={() => setBidAmount((minNextBid).toFixed(2))}
                       className="flex-1 py-1.5 rounded-md bg-white border border-box-border text-xs font-mono text-black font-semibold hover:border-black transition-colors"
                     >
-                      +${(auction.minIncrement || 1).toFixed(2)}
+                      +${minIncrement.toFixed(2)}
                     </button>
                     <button
                       type="button"

@@ -8,9 +8,12 @@ interface Props {
 }
 
 export const AuctionCard: React.FC<Props> = ({ auction }) => {
-  const currentPrice = auction.currentHighestBid && auction.currentHighestBid > 0 
+  const startingPrice = auction.startingPrice ?? 0;
+  const currentPrice = (auction.currentHighestBid && auction.currentHighestBid > 0) 
     ? auction.currentHighestBid 
-    : auction.startingPrice;
+    : (auction.currentPrice && auction.currentPrice > 0)
+      ? auction.currentPrice
+      : startingPrice;
 
   const isLive = auction.status === 'ACTIVE';
   const isClosed = auction.status === 'CLOSED';
@@ -24,6 +27,9 @@ export const AuctionCard: React.FC<Props> = ({ auction }) => {
         <img
           src={img}
           alt={auction.title}
+          onError={(e) => {
+            (e.target as HTMLImageElement).src = defaultImg;
+          }}
           className="w-full h-full object-cover"
         />
         <div className="absolute top-2.5 left-2.5">
