@@ -45,8 +45,7 @@ public class BiddingServiceImpl implements BiddingService {
             AuctionBidStateRepository stateRepository,
             AuctionClient auctionClient,
             @Autowired(required = false) PlatformTransactionManager transactionManager,
-            @Autowired(required = false) SimpMessagingTemplate messagingTemplate
-    ) {
+            @Autowired(required = false) SimpMessagingTemplate messagingTemplate) {
         this.bidRepository = bidRepository;
         this.stateRepository = stateRepository;
         this.auctionClient = auctionClient;
@@ -54,7 +53,8 @@ public class BiddingServiceImpl implements BiddingService {
         this.messagingTemplate = messagingTemplate;
     }
 
-    public BiddingServiceImpl(BidRepository bidRepository, AuctionBidStateRepository stateRepository, AuctionClient auctionClient) {
+    public BiddingServiceImpl(BidRepository bidRepository, AuctionBidStateRepository stateRepository,
+            AuctionClient auctionClient) {
         this(bidRepository, stateRepository, auctionClient, null, null);
     }
 
@@ -77,7 +77,8 @@ public class BiddingServiceImpl implements BiddingService {
         lock.lock();
         try {
             if (transactionTemplate != null) {
-                return transactionTemplate.execute(status -> processBidPlacement(request, bidderId, bidAmount, bidTime, auctionId));
+                return transactionTemplate
+                        .execute(status -> processBidPlacement(request, bidderId, bidAmount, bidTime, auctionId));
             } else {
                 return processBidPlacement(request, bidderId, bidAmount, bidTime, auctionId);
             }
@@ -86,108 +87,112 @@ public class BiddingServiceImpl implements BiddingService {
         }
     }
 
-    private BidResponse processBidPlacement(PlaceBidRequest request, Long bidderId, BigDecimal bidAmount, LocalDateTime bidTime, Long auctionId) {
-            // 1. Fetch live auction metadata from Auction Service
-            AuctionDto auctionDto = auctionClient.getAuctionById(auctionId);
-            if (auctionDto == null) {
-                log.warn("Bid rejected: Auction {} does not exist", auctionId);
-                throw new ResourceNotFoundException("Auction not found with ID: " + auctionId);
-            }
+    private BidResponse processBidPlacement(PlaceBidRequest request, Long bidderId, BigDecimal bidAmount,
+            LocalDateTime bidTime, Long auctionId) {
+        // 1. Fetch live auction metadata from Auction Service
+        AuctionDto auctionDto = auctionClient.getAuctionById(auctionId);
+        if (auctionDto == null) {
+            log.warn("Bid rejected: Auction {} does not exist", auctionId);
+            throw new ResourceNotFoundException("Auction not found with ID: " + auctionId);
+        }
 
-            // 2. Validate auction is ACTIVE
-            if (!"ACTIVE".equalsIgnoreCase(auctionDto.getStatus())) {
-                log.warn("Bid rejected: Auction {} is not ACTIVE (current: {})", auctionId, auctionDto.getStatus());
-                throw new AuctionNotActiveException("Auction is not in ACTIVE state. Current status: " + auctionDto.getStatus());
-            }
+        // 2. Validate auction is ACTIVE
+        if (!"ACTIVE".equalsIgnoreCase(auctionDto.getStatus())) {
+            log.warn("Bid rejected: Auction {} is not ACTIVE (current: {})", auctionId, auctionDto.getStatus());
+            throw new AuctionNotActiveException(
+                    "Auction is not in ACTIVE state. Current status: " + auctionDto.getStatus());
+        }
 
-            // 3. Validate current time is before endTime
-            if (auctionDto.getEndTime() != null && !bidTime.isBefore(auctionDto.getEndTime())) {
-                log.warn("Bid rejected: Auction {} bidding period has expired (endTime={})", auctionId, auctionDto.getEndTime());
-                throw new AuctionNotActiveException("Auction bidding period has expired");
-            }
+        // 3. Validate current time is before endTime
+        if (auctionDto.getEndTime() != null && !bidTime.isBefore(auctionDto.getEndTime())) {
+            log.warn("Bid rejected: Auction {} bidding period has expired (endTime={})", auctionId,
+                    auctionDto.getEndTime());
+            throw new AuctionNotActiveException("Auction bidding period has expired");
+        }
 
-            // 4. Validate bidder is not the seller
-            if (auctionDto.getSellerId() != null && auctionDto.getSellerId().equals(bidderId)) {
-                log.warn("Bid rejected: Seller {} cannot bid on own auction {}", bidderId, auctionId);
-                throw new SellerCannotBidException("Bidder cannot be seller");
-            }
+        // 4. Validate bidder is not the seller
+        if (auctionDto.getSellerId() != null && auctionDto.getSellerId().equals(bidderId)) {
+            log.warn("Bid rejected: Seller {} cannot bid on own auction {}", bidderId, auctionId);
+            throw new SellerCannotBidException("Bidder cannot be seller");
+        }
 
-            // 5. Fetch or sync AuctionBidState
-            AuctionBidState state = getOrSyncAuctionBidState(auctionId, auctionDto);
+        // 5. Fetch or sync AuctionBidState
+        AuctionBidState state = getOrSyncAuctionBidState(auctionId, auctionDto);
 
-            // 6. Validate bid amount exceeds current highest bid and satisfies minimum increment
-            BigDecimal currentHighest = state.getCurrentHighestBid();
-            BigDecimal minInc = state.getMinBidIncrement() != null ? state.getMinBidIncrement() : BigDecimal.ONE;
+        // 6. Validate bid amount exceeds current highest bid and satisfies minimum
+        // increment
+        BigDecimal currentHighest = state.getCurrentHighestBid();
+        BigDecimal minInc = state.getMinBidIncrement() != null ? state.getMinBidIncrement() : BigDecimal.ONE;
 
-            BigDecimal minRequiredBid;
-            if (state.getWinningBidderId() == null) {
-                // First bid must be at least startingPrice
-                minRequiredBid = currentHighest;
-            } else {
-                // Subsequent bids must exceed currentHighest by at least minBidIncrement
-                minRequiredBid = currentHighest.add(minInc);
-            }
+        BigDecimal minRequiredBid;
+        if (state.getWinningBidderId() == null) {
+            // First bid must be at least startingPrice
+            minRequiredBid = currentHighest;
+        } else {
+            // Subsequent bids must exceed currentHighest by at least minBidIncrement
+            minRequiredBid = currentHighest.add(minInc);
+        }
 
-            if (bidAmount.compareTo(minRequiredBid) < 0) {
-                log.warn("Sub-threshold bid rejected for auction {}: Offered {}, required at least {}",
-                        auctionId, bidAmount, minRequiredBid);
-                throw new SubThresholdBidException(String.format(
-                        "Bid amount %s is below minimum required bid threshold %s", bidAmount, minRequiredBid
-                ));
-            }
+        if (bidAmount.compareTo(minRequiredBid) < 0) {
+            log.warn("Sub-threshold bid rejected for auction {}: Offered {}, required at least {}",
+                    auctionId, bidAmount, minRequiredBid);
+            throw new SubThresholdBidException(String.format(
+                    "Bid amount %s is below minimum required bid threshold %s", bidAmount, minRequiredBid));
+        }
 
-            // 7. Persist accepted bid
-            Bid newBid = Bid.builder()
-                    .auctionId(auctionId)
+        // 7. Persist accepted bid
+        Bid newBid = Bid.builder()
+                .auctionId(auctionId)
+                .bidderId(bidderId)
+                .amount(bidAmount)
+                .status(BidStatus.ACCEPTED)
+                .acceptedAt(bidTime)
+                .build();
+
+        Bid savedBid = bidRepository.save(newBid);
+
+        // 8. Update high-concurrency state atomically
+        state.setCurrentHighestBid(bidAmount);
+        state.setWinningBidderId(bidderId);
+        state.setTotalBidsCount(state.getTotalBidsCount() + 1);
+        stateRepository.save(state);
+
+        // 9. Propagate highest bid to Auction Service
+        try {
+            auctionClient.updateHighestBid(auctionId, UpdateHighestBidRequest.builder()
                     .bidderId(bidderId)
                     .amount(bidAmount)
-                    .status(BidStatus.ACCEPTED)
-                    .acceptedAt(bidTime)
-                    .build();
+                    .build());
+        } catch (Exception e) {
+            log.warn("Could not sync highest bid to Auction Service for auction {}: {}", auctionId, e.getMessage());
+        }
 
-            Bid savedBid = bidRepository.save(newBid);
+        log.info("Bid successfully accepted and persisted: bidId={}, auctionId={}, amount={}", savedBid.getId(),
+                auctionId, bidAmount);
 
-            // 8. Update high-concurrency state atomically
-            state.setCurrentHighestBid(bidAmount);
-            state.setWinningBidderId(bidderId);
-            state.setTotalBidsCount(state.getTotalBidsCount() + 1);
-            stateRepository.save(state);
-
-            // 9. Propagate highest bid to Auction Service
+        // 10. Broadcast real-time WebSocket event
+        if (messagingTemplate != null) {
             try {
-                auctionClient.updateHighestBid(auctionId, UpdateHighestBidRequest.builder()
+                BidWebSocketEvent event = BidWebSocketEvent.builder()
+                        .eventType("BID_ACCEPTED")
+                        .auctionId(auctionId)
+                        .bidId(savedBid.getId())
                         .bidderId(bidderId)
                         .amount(bidAmount)
-                        .build());
-            } catch (Exception e) {
-                log.warn("Could not sync highest bid to Auction Service for auction {}: {}", auctionId, e.getMessage());
+                        .currentHighestBid(state.getCurrentHighestBid())
+                        .winningBidderId(state.getWinningBidderId())
+                        .totalBids(state.getTotalBidsCount())
+                        .timestamp(LocalDateTime.now().toString())
+                        .message("New leading bid: $" + bidAmount)
+                        .build();
+                messagingTemplate.convertAndSend("/topic/auctions/" + auctionId + "/bids", event);
+                messagingTemplate.convertAndSend("/topic/auctions/" + auctionId + "/highest", event);
+            } catch (Exception ex) {
+                log.warn("Failed to broadcast WebSocket bid event for auction {}: {}", auctionId, ex.getMessage());
             }
+        }
 
-            log.info("Bid successfully accepted and persisted: bidId={}, auctionId={}, amount={}", savedBid.getId(), auctionId, bidAmount);
-
-            // 10. Broadcast real-time WebSocket event
-            if (messagingTemplate != null) {
-                try {
-                    BidWebSocketEvent event = BidWebSocketEvent.builder()
-                            .eventType("BID_ACCEPTED")
-                            .auctionId(auctionId)
-                            .bidId(savedBid.getId())
-                            .bidderId(bidderId)
-                            .amount(bidAmount)
-                            .currentHighestBid(state.getCurrentHighestBid())
-                            .winningBidderId(state.getWinningBidderId())
-                            .totalBids(state.getTotalBidsCount())
-                            .timestamp(LocalDateTime.now().toString())
-                            .message("New leading bid: $" + bidAmount)
-                            .build();
-                    messagingTemplate.convertAndSend("/topic/auctions/" + auctionId + "/bids", event);
-                    messagingTemplate.convertAndSend("/topic/auctions/" + auctionId + "/highest", event);
-                } catch (Exception ex) {
-                    log.warn("Failed to broadcast WebSocket bid event for auction {}: {}", auctionId, ex.getMessage());
-                }
-            }
-
-            return mapToResponse(savedBid, "Bid accepted successfully", true);
+        return mapToResponse(savedBid, "Bid accepted successfully", true);
     }
 
     @Override
@@ -256,9 +261,8 @@ public class BiddingServiceImpl implements BiddingService {
         boolean reserveMet = winningBid.getAmount().compareTo(reserve) >= 0;
 
         String clearanceStatus = reserveMet ? "CLEARED" : "RESERVE_NOT_MET";
-        String message = reserveMet ?
-                "Auction successfully cleared with winner" :
-                "Highest bid did not meet the seller's reserve price";
+        String message = reserveMet ? "Auction successfully cleared with winner"
+                : "Highest bid did not meet the seller's reserve price";
 
         log.info("Auction clearance calculated: auctionId={}, winner={}, amount={}, reserveMet={}",
                 auctionId, winningBid.getBidderId(), winningBid.getAmount(), reserveMet);
@@ -280,14 +284,13 @@ public class BiddingServiceImpl implements BiddingService {
                 throw new ResourceNotFoundException("Auction not found with ID: " + auctionId);
             }
 
-            BigDecimal currentPrice = auctionDto.getCurrentPrice() != null ?
-                    auctionDto.getCurrentPrice() : auctionDto.getStartingPrice();
+            BigDecimal currentPrice = auctionDto.getCurrentPrice() != null ? auctionDto.getCurrentPrice()
+                    : auctionDto.getStartingPrice();
 
-            BigDecimal minInc = auctionDto.getMinimumIncrement() != null ?
-                    auctionDto.getMinimumIncrement() : BigDecimal.ONE;
+            BigDecimal minInc = auctionDto.getMinimumIncrement() != null ? auctionDto.getMinimumIncrement()
+                    : BigDecimal.ONE;
 
-            BigDecimal reserve = auctionDto.getReservePrice() != null ?
-                    auctionDto.getReservePrice() : currentPrice;
+            BigDecimal reserve = auctionDto.getReservePrice() != null ? auctionDto.getReservePrice() : currentPrice;
 
             AuctionBidState newState = AuctionBidState.builder()
                     .auctionId(auctionId)

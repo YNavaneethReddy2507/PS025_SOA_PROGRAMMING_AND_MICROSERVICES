@@ -21,11 +21,11 @@
 | **M07** | **Payment & Escrow Wallet Service** | Digital wallet initialization, deposit funds, balance checks, transaction ledger, idempotent winner payment settlement, port `8084`. | **COMPLETED** | `99f8af9` |
 | **M08** | **Inter-Service Integration & End-to-End Resilience** | OpenFeign clients, error decoders, centralized exception handling, 160/160 unit & integration tests passing across all 7 projects. | **COMPLETED** | `99f8af9` |
 | **M09** | **Real-Time WebSocket / STOMP Bidding Engine** | WebSocket STOMP broker, `/topic/auctions/{id}/bids` topic broadcast on bid acceptance/closure, Gateway `/ws/**` ingress route. | **COMPLETED** | `e1d48c9` |
-| **M10** | **Frontend Foundation (Vite + React + TS + Tailwind)** | Scaffolding in `frontend/`, Tailwind design system (Navy accents, electric blue), Axios API client with auth interceptor, React Router setup. | **IN PROGRESS** | Pending |
-| **M11** | **Frontend Public Experience (Home & Explore)** | BidVelocity landing page (Hero, live highlights, ending soon, stats, FAQ), Auction Explorer with search, category filters, and sorting. | Pending | Pending |
-| **M12** | **Frontend Real-Time Auction Details & Bidding** | Detailed item gallery, countdown timer, live highest bid card, real-time bid placement form, dynamic bid history ledger. | Pending | Pending |
-| **M13** | **Frontend User Portals & Payments** | Register & Login forms, Create Auction with validation, My Bids, My Auctions, Won Auctions, Digital Wallet & Payment Checkout. | Pending | Pending |
-| **M14** | **Frontend Administrator Dashboard** | User directory, role assignment, auction moderation, system activity logs, financial transaction monitoring. | Pending | Pending |
+| **M10** | **Frontend Foundation (Vite + React + TS + Tailwind)** | Scaffolding in `frontend/`, Tailwind design system (Navy accents, electric blue), Axios API client with auth interceptor, React Router setup, WebAssembly fallback for WDAC. | **COMPLETED** | `9d7b6c7` |
+| **M11** | **Frontend Public Experience (Home & Explore)** | BidVelocity landing page (Hero, live highlights, ending soon, stats, FAQ), Auction Explorer with search, category filters, and sorting. | **COMPLETED** | Pending |
+| **M12** | **Frontend Real-Time Auction Details & Bidding** | Detailed item gallery, countdown timer, live highest bid card, real-time bid placement form, dynamic bid history ledger, STOMP WebSocket sync. | **COMPLETED** | Pending |
+| **M13** | **Frontend User Portals & Payments** | Register & Login forms, Create Auction with validation, My Bids, My Auctions, Won Auctions, Digital Wallet & Payment Checkout. | **COMPLETED** | Pending |
+| **M14** | **Frontend Administrator Dashboard** | User directory, role assignment, auction moderation, system activity logs, financial transaction monitoring. | **COMPLETED** | Pending |
 | **M15** | **Production Containerization & Final Delivery** | Multi-stage Dockerfiles for all microservices & frontend, `docker-compose.yml`, full test verification, comprehensive `README.md`. | Pending | Pending |
 
 ---
