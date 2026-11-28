@@ -19,7 +19,7 @@ export const AuctionCard: React.FC<Props> = ({ auction }) => {
   const img = auction.imageUrl || defaultImg;
 
   return (
-    <div className="bg-surface border border-border rounded-md overflow-hidden flex flex-col justify-between">
+    <div className="bg-surface border border-border rounded-md overflow-hidden flex flex-col justify-between hover:border-cherry/50 transition-colors">
       <div className="relative h-44 bg-background border-b border-border overflow-hidden">
         <img
           src={img}
@@ -34,8 +34,8 @@ export const AuctionCard: React.FC<Props> = ({ auction }) => {
         </div>
         <div className="absolute top-2.5 right-2.5">
           {isLive && (
-            <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-50 border border-emerald-300 text-emerald-800 flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+            <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-cherry text-ivory flex items-center gap-1.5 shadow-sm">
+              <span className="w-1.5 h-1.5 rounded-full bg-ivory animate-pulse"></span>
               Live
             </span>
           )}
@@ -74,14 +74,14 @@ export const AuctionCard: React.FC<Props> = ({ auction }) => {
               <span className="text-[11px] uppercase tracking-wider text-muted font-medium block">
                 {auction.currentHighestBid ? 'Current Bid' : 'Starting Price'}
               </span>
-              <span className="text-lg font-bold font-mono text-foreground">
+              <span className="text-lg font-bold font-mono text-cherry">
                 ${currentPrice.toFixed(2)}
               </span>
             </div>
 
             <Link
               to={`/auctions/${auction.id}`}
-              className="px-3.5 py-1.5 rounded-md text-xs font-medium bg-accent text-white hover:opacity-90 transition-opacity"
+              className="px-3.5 py-1.5 rounded-md text-xs font-medium bg-cherry text-ivory hover:bg-cherry-hover transition-colors"
             >
               View Auction
             </Link>

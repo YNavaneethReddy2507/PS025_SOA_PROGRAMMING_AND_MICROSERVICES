@@ -12,7 +12,23 @@ export default {
         border: 'var(--border)',
         foreground: 'var(--foreground)',
         muted: 'var(--muted)',
-        accent: 'var(--accent)',
+        accent: {
+          DEFAULT: '#990011',
+          hover: '#7F000E',
+        },
+        cherry: {
+          DEFAULT: '#990011',
+          hover: '#7F000E',
+          50: '#FDF2F2',
+          100: '#FDE6E7',
+          500: '#990011',
+          900: '#4A0008',
+        },
+        ivory: {
+          DEFAULT: '#FCF6F5',
+          surface: '#FFFFFF',
+          border: '#EBDCDA',
+        }
       },
       borderRadius: {
         DEFAULT: '8px',

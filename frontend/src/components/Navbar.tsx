@@ -13,12 +13,12 @@ export const Navbar: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-surface border-b border-border">
+    <header className="sticky top-0 z-50 bg-surface/95 backdrop-blur-sm border-b border-border">
       <div className="max-w-7xl mx-auto px-6 h-14 flex items-center justify-between">
         
         {/* Brand Logo */}
         <Link to="/" className="flex items-center gap-2.5 text-foreground hover:opacity-90 transition-opacity">
-          <div className="w-8 h-8 rounded-md bg-accent flex items-center justify-center text-white">
+          <div className="w-8 h-8 rounded-md bg-cherry flex items-center justify-center text-ivory">
             <Gavel className="w-4 h-4" />
           </div>
           <span className="font-semibold text-base tracking-tight text-foreground">
@@ -32,12 +32,12 @@ export const Navbar: React.FC = () => {
           <Link to="/auctions" className="hover:text-foreground transition-opacity">Explore Auctions</Link>
           {user && (
             <Link to="/create-auction" className="flex items-center gap-1.5 hover:text-foreground transition-opacity">
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4 text-cherry" />
               Create Auction
             </Link>
           )}
           {user?.role === 'ADMIN' && (
-            <Link to="/admin" className="flex items-center gap-1.5 text-foreground hover:opacity-90 transition-opacity">
+            <Link to="/admin" className="flex items-center gap-1.5 text-cherry font-medium hover:opacity-90 transition-opacity">
               <ShieldAlert className="w-4 h-4" />
               Admin
             </Link>
@@ -50,7 +50,7 @@ export const Navbar: React.FC = () => {
             <div className="flex items-center gap-3">
               {wallet && (
                 <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-md bg-background border border-border text-xs font-mono font-medium text-foreground">
-                  <WalletIcon className="w-3.5 h-3.5 text-muted" />
+                  <WalletIcon className="w-3.5 h-3.5 text-cherry" />
                   <span>${wallet.balance.toFixed(2)}</span>
                 </div>
               )}
@@ -59,7 +59,7 @@ export const Navbar: React.FC = () => {
                 to="/dashboard"
                 className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-background hover:bg-surface border border-border text-xs text-foreground transition-opacity"
               >
-                <UserIcon className="w-3.5 h-3.5 text-muted" />
+                <UserIcon className="w-3.5 h-3.5 text-cherry" />
                 <span className="font-medium">{user.username}</span>
                 <span className="text-[10px] px-1 py-0.2 rounded border border-border text-muted font-mono">
                   {user.role}
@@ -69,7 +69,7 @@ export const Navbar: React.FC = () => {
               <button
                 onClick={handleLogout}
                 title="Logout"
-                className="p-1.5 rounded-md bg-background hover:bg-surface text-muted hover:text-foreground border border-border transition-opacity"
+                className="p-1.5 rounded-md bg-background hover:bg-surface text-muted hover:text-cherry border border-border transition-opacity"
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -84,7 +84,7 @@ export const Navbar: React.FC = () => {
               </Link>
               <Link
                 to="/register"
-                className="px-3.5 py-1.5 font-medium rounded-md bg-accent text-white hover:opacity-90 transition-opacity"
+                className="px-3.5 py-1.5 font-medium rounded-md bg-cherry text-ivory hover:bg-cherry-hover transition-colors"
               >
                 Register
               </Link>
