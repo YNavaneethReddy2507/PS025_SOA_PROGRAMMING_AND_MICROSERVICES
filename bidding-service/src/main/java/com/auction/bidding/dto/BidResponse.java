@@ -10,6 +10,7 @@ public class BidResponse {
     private Long id;
     private Long auctionId;
     private Long bidderId;
+    private String bidderName;
     private BigDecimal amount;
     private BidStatus status;
     private LocalDateTime acceptedAt;
@@ -20,9 +21,14 @@ public class BidResponse {
     }
 
     public BidResponse(Long id, Long auctionId, Long bidderId, BigDecimal amount, BidStatus status, LocalDateTime acceptedAt, String message, boolean isWinning) {
+        this(id, auctionId, bidderId, null, amount, status, acceptedAt, message, isWinning);
+    }
+
+    public BidResponse(Long id, Long auctionId, Long bidderId, String bidderName, BigDecimal amount, BidStatus status, LocalDateTime acceptedAt, String message, boolean isWinning) {
         this.id = id;
         this.auctionId = auctionId;
         this.bidderId = bidderId;
+        this.bidderName = bidderName;
         this.amount = amount;
         this.status = status;
         this.acceptedAt = acceptedAt;
@@ -56,6 +62,14 @@ public class BidResponse {
 
     public void setBidderId(Long bidderId) {
         this.bidderId = bidderId;
+    }
+
+    public String getBidderName() {
+        return bidderName;
+    }
+
+    public void setBidderName(String bidderName) {
+        this.bidderName = bidderName;
     }
 
     public BigDecimal getAmount() {
@@ -115,10 +129,19 @@ public class BidResponse {
         this.acceptedAt = bidTimestamp;
     }
 
+    public LocalDateTime getBidTime() {
+        return acceptedAt;
+    }
+
+    public void setBidTime(LocalDateTime bidTime) {
+        this.acceptedAt = bidTime;
+    }
+
     public static class BidResponseBuilder {
         private Long id;
         private Long auctionId;
         private Long bidderId;
+        private String bidderName;
         private BigDecimal amount;
         private BidStatus status;
         private LocalDateTime acceptedAt;
@@ -140,6 +163,11 @@ public class BidResponse {
 
         public BidResponseBuilder bidderId(Long bidderId) {
             this.bidderId = bidderId;
+            return this;
+        }
+
+        public BidResponseBuilder bidderName(String bidderName) {
+            this.bidderName = bidderName;
             return this;
         }
 
@@ -179,7 +207,7 @@ public class BidResponse {
         }
 
         public BidResponse build() {
-            return new BidResponse(id, auctionId, bidderId, amount, status, acceptedAt, message, isWinning);
+            return new BidResponse(id, auctionId, bidderId, bidderName, amount, status, acceptedAt, message, isWinning);
         }
     }
 }

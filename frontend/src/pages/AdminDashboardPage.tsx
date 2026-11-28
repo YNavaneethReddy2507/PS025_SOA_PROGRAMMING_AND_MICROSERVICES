@@ -4,6 +4,7 @@ import api from '../api/client';
 import type { AuctionItem } from '../types';
 import { ShieldAlert, Users, Gavel, Server, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { formatINR } from '../utils/format';
 
 export const AdminDashboardPage: React.FC = () => {
   const { user } = useAuth();
@@ -160,7 +161,7 @@ export const AdminDashboardPage: React.FC = () => {
                   {auctions.map((a) => (
                     <tr key={a.id}>
                       <td className="py-3 font-bold text-neutral-900 truncate max-w-[150px]">{a.title}</td>
-                      <td className="py-3 font-mono font-bold text-neutral-900">${(a.currentHighestBid || a.startingPrice).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
+                      <td className="py-3 font-mono font-bold text-black">{formatINR(a.currentHighestBid || a.startingPrice, 2)}</td>
                       <td className="py-3">
                         <span className={`px-2 py-0.5 rounded-sm text-[9px] font-bold uppercase tracking-wider border ${
                           a.status === 'ACTIVE' ? 'bg-midnight text-gold border-white/20' : 'bg-cream text-neutral-600 border-cream-border'

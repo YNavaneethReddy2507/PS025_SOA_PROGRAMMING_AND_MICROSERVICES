@@ -20,6 +20,7 @@ public class AuctionResponse {
     private LocalDateTime endTime;
     private AuctionStatus status;
     private Long sellerId;
+    private String sellerName;
     private Long winnerId;
     private Long version;
     private LocalDateTime createdAt;
@@ -169,6 +170,14 @@ public class AuctionResponse {
         this.sellerId = sellerId;
     }
 
+    public String getSellerName() {
+        return sellerName;
+    }
+
+    public void setSellerName(String sellerName) {
+        this.sellerName = sellerName;
+    }
+
     public Long getWinnerId() {
         return winnerId;
     }
@@ -240,6 +249,7 @@ public class AuctionResponse {
         private LocalDateTime endTime;
         private AuctionStatus status;
         private Long sellerId;
+        private String sellerName;
         private Long winnerId;
         private Long version;
         private LocalDateTime createdAt;
@@ -323,6 +333,11 @@ public class AuctionResponse {
             return this;
         }
 
+        public AuctionResponseBuilder sellerName(String sellerName) {
+            this.sellerName = sellerName;
+            return this;
+        }
+
         public AuctionResponseBuilder winnerId(Long winnerId) {
             this.winnerId = winnerId;
             return this;
@@ -351,8 +366,10 @@ public class AuctionResponse {
         public AuctionResponse build() {
             BigDecimal actualCurrentPrice = this.currentPrice != null ? this.currentPrice : this.startingPrice;
             BigDecimal actualReservePrice = this.reservePrice != null ? this.reservePrice : this.startingPrice;
-            return new AuctionResponse(id, title, description, category, imageUrl, startingPrice, actualCurrentPrice,
+            AuctionResponse res = new AuctionResponse(id, title, description, category, imageUrl, startingPrice, actualCurrentPrice,
                     minimumIncrement, actualReservePrice, startTime, endTime, status, sellerId, winnerId, version, createdAt, updatedAt);
+            res.setSellerName(this.sellerName);
+            return res;
         }
     }
 }

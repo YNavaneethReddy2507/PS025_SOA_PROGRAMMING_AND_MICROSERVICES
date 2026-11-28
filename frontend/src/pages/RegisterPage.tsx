@@ -40,29 +40,29 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <main className="min-h-screen bg-cream flex items-center justify-center px-6 py-16">
+    <main className="min-h-screen bg-cream flex items-center justify-center px-6 py-16 text-black">
       <div className="max-w-md w-full bg-white border border-cream-border p-10 shadow-sm rounded-sm space-y-8">
-        
+
         <div className="text-center space-y-2">
-          <span className="font-serif text-2xl tracking-[0.25em] uppercase text-gold font-bold block">
+          <span className="font-serif text-2xl tracking-[0.25em] uppercase text-gold-dark font-bold block">
             BidVelocity
           </span>
-          <span className="text-[9px] tracking-[0.3em] uppercase text-neutral-400 font-medium block">
+          <span className="text-[9px] tracking-[0.3em] uppercase text-neutral-700 font-semibold block">
             Discover. Bid. Win.
           </span>
-          <h1 className="font-serif text-2xl font-bold text-neutral-900 pt-3">Register Account</h1>
-          <p className="text-xs text-neutral-500">Join our exclusive distributed bidding network</p>
+          <h1 className="font-serif text-3xl font-bold text-black pt-3">Register Account</h1>
+          <p className="text-xs text-neutral-700">Join our exclusive distributed bidding network</p>
         </div>
 
         {error && (
-          <div className="p-3.5 rounded-sm bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2 font-medium">
+          <div className="p-3.5 rounded-sm bg-red-50 border border-red-300 text-red-800 text-xs flex items-center gap-2 font-medium">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
         {success && (
-          <div className="p-3.5 rounded-sm bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 font-medium">
+          <div className="p-3.5 rounded-sm bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs flex items-center gap-2 font-semibold">
             <CheckCircle className="w-4 h-4 shrink-0" />
             <span>Registration successful! Redirecting to login...</span>
           </div>
@@ -70,7 +70,7 @@ export const RegisterPage: React.FC = () => {
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="space-y-1.5">
-            <label className="block text-xs uppercase tracking-wider font-bold text-neutral-700">
+            <label className="block text-xs uppercase tracking-wider font-bold text-black">
               Username
             </label>
             <input
@@ -79,12 +79,12 @@ export const RegisterPage: React.FC = () => {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="e.g. NavaneethReddy"
-              className="w-full px-4 py-3 rounded-sm bg-cream-surface border border-neutral-300 text-neutral-900 text-sm focus:outline-none focus:border-gold transition-colors"
+              className="w-full px-4 py-3 rounded-sm bg-cream border border-neutral-300 text-black placeholder:text-neutral-500 text-sm focus:outline-none focus:border-gold transition-colors"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs uppercase tracking-wider font-bold text-neutral-700">
+            <label className="block text-xs uppercase tracking-wider font-bold text-black">
               Email Address
             </label>
             <input
@@ -93,12 +93,12 @@ export const RegisterPage: React.FC = () => {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="collector@domain.com"
-              className="w-full px-4 py-3 rounded-sm bg-cream-surface border border-neutral-300 text-neutral-900 text-sm focus:outline-none focus:border-gold transition-colors"
+              className="w-full px-4 py-3 rounded-sm bg-cream border border-neutral-300 text-black placeholder:text-neutral-500 text-sm focus:outline-none focus:border-gold transition-colors"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs uppercase tracking-wider font-bold text-neutral-700">
+            <label className="block text-xs uppercase tracking-wider font-bold text-black">
               Password
             </label>
             <input
@@ -107,34 +107,34 @@ export const RegisterPage: React.FC = () => {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full px-4 py-3 rounded-sm bg-cream-surface border border-neutral-300 text-neutral-900 text-sm focus:outline-none focus:border-gold transition-colors"
+              className="w-full px-4 py-3 rounded-sm bg-cream border border-neutral-300 text-black placeholder:text-neutral-500 text-sm focus:outline-none focus:border-gold transition-colors"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="block text-xs uppercase tracking-wider font-bold text-neutral-700">
+            <label className="block text-xs uppercase tracking-wider font-bold text-black">
               Participation Role
             </label>
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setRole('BUYER')}
-                className={`py-2.5 rounded-sm text-xs uppercase tracking-wider font-bold border transition-all ${
-                  role === 'BUYER'
-                    ? 'bg-midnight text-white border-midnight shadow-sm'
-                    : 'bg-cream border-cream-border text-neutral-600 hover:text-neutral-900'
-                }`}
+                aria-pressed={role === 'BUYER'}
+                className={`py-2.5 rounded-sm text-xs uppercase tracking-wider font-bold border transition-all ${role === 'BUYER'
+                    ? 'bg-gold text-black border-gold-dark shadow-sm'
+                    : 'bg-cream border-neutral-300 text-black hover:bg-neutral-200'
+                  }`}
               >
                 Bidder / Collector
               </button>
               <button
                 type="button"
                 onClick={() => setRole('SELLER')}
-                className={`py-2.5 rounded-sm text-xs uppercase tracking-wider font-bold border transition-all ${
-                  role === 'SELLER'
-                    ? 'bg-midnight text-white border-midnight shadow-sm'
-                    : 'bg-cream border-cream-border text-neutral-600 hover:text-neutral-900'
-                }`}
+                aria-pressed={role === 'SELLER'}
+                className={`py-2.5 rounded-sm text-xs uppercase tracking-wider font-bold border transition-all ${role === 'SELLER'
+                    ? 'bg-gold text-black border-gold-dark shadow-sm'
+                    : 'bg-cream border-neutral-300 text-black hover:bg-neutral-200'
+                  }`}
               >
                 Consignor / Seller
               </button>
@@ -145,17 +145,20 @@ export const RegisterPage: React.FC = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 bg-midnight hover:bg-gold hover:text-midnight text-white text-xs uppercase tracking-[0.2em] font-bold rounded-sm transition-all shadow-md flex items-center justify-center gap-2"
+              className="w-full py-3.5 bg-gold hover:bg-gold-hover text-black border border-gold-dark text-xs uppercase tracking-[0.2em] font-bold rounded-sm transition-all shadow-md flex items-center justify-center gap-2 disabled:opacity-60"
             >
               <span>{loading ? 'Creating Account...' : 'Complete Registration'}</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4 text-black" />
             </button>
           </div>
         </form>
 
-        <div className="border-t border-cream-border pt-6 text-center text-xs text-neutral-500">
+        <div className="border-t border-cream-border pt-6 text-center text-xs text-neutral-700">
           Already registered?{' '}
-          <Link to="/login" className="text-neutral-900 font-bold hover:text-gold transition-colors">
+          <Link
+            to="/login"
+            className="inline-block ml-1 px-3 py-1 rounded-sm bg-cream border border-cream-border text-black font-bold hover:bg-gold hover:border-gold-dark transition-colors"
+          >
             Sign In
           </Link>
         </div>

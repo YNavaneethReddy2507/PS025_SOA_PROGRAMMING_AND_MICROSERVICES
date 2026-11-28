@@ -14,7 +14,7 @@ export const CreateAuctionPage: React.FC = () => {
   const [startingPrice, setStartingPrice] = useState('5000.00');
   const [minIncrement, setMinIncrement] = useState('100.00');
   const [durationHours, setDurationHours] = useState('24');
-  
+
   // Mandatory Image Input state
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageUrl, setImageUrl] = useState('');
@@ -100,7 +100,7 @@ export const CreateAuctionPage: React.FC = () => {
   return (
     <main className="min-h-screen bg-cream text-neutral-900 py-16 px-6 sm:px-8">
       <div className="max-w-3xl mx-auto space-y-8">
-        
+
         {/* Navigation Link */}
         <div>
           <Link
@@ -113,7 +113,7 @@ export const CreateAuctionPage: React.FC = () => {
 
         {/* Card Container: White card on cream backdrop */}
         <div className="bg-white border border-cream-border rounded-sm p-8 sm:p-10 shadow-sm space-y-8">
-          
+
           <div className="border-b border-cream-border pb-6">
             <span className="text-[10px] uppercase tracking-[0.25em] font-bold text-gold block mb-1">
               Consignment Desk
@@ -141,7 +141,7 @@ export const CreateAuctionPage: React.FC = () => {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-6">
-            
+
             {/* Title */}
             <div className="space-y-1.5">
               <label className="block text-xs uppercase tracking-wider font-bold text-neutral-700">
@@ -198,8 +198,8 @@ export const CreateAuctionPage: React.FC = () => {
             {/* Starting Price & Minimum Increment */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               <div className="space-y-1.5">
-                <label className="block text-xs uppercase tracking-wider font-bold text-neutral-700">
-                  Starting Price ($) <span className="text-gold">*</span>
+                <label className="block text-xs uppercase tracking-wider font-bold text-black">
+                  Starting Price (₹) <span className="text-gold-dark">*</span>
                 </label>
                 <input
                   type="number"
@@ -208,13 +208,13 @@ export const CreateAuctionPage: React.FC = () => {
                   required
                   value={startingPrice}
                   onChange={(e) => setStartingPrice(e.target.value)}
-                  className="w-full px-4 py-3 rounded-sm bg-cream-surface border border-neutral-300 text-neutral-900 font-mono font-bold text-sm focus:outline-none focus:border-gold"
+                  className="w-full px-4 py-3 rounded-sm bg-cream border border-neutral-300 text-black font-mono font-bold text-sm focus:outline-none focus:border-gold"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs uppercase tracking-wider font-bold text-neutral-700">
-                  Min Bid Increment ($) <span className="text-gold">*</span>
+                <label className="block text-xs uppercase tracking-wider font-bold text-black">
+                  Min Bid Increment (₹) <span className="text-gold-dark">*</span>
                 </label>
                 <input
                   type="number"
@@ -223,7 +223,7 @@ export const CreateAuctionPage: React.FC = () => {
                   required
                   value={minIncrement}
                   onChange={(e) => setMinIncrement(e.target.value)}
-                  className="w-full px-4 py-3 rounded-sm bg-cream-surface border border-neutral-300 text-neutral-900 font-mono font-bold text-sm focus:outline-none focus:border-gold"
+                  className="w-full px-4 py-3 rounded-sm bg-cream border border-neutral-300 text-black font-mono font-bold text-sm focus:outline-none focus:border-gold"
                 />
               </div>
             </div>
@@ -255,23 +255,21 @@ export const CreateAuctionPage: React.FC = () => {
                     High-resolution imagery is mandatory for catalogue publication.
                   </span>
                 </div>
-                
+
                 <div className="flex border border-cream-border rounded-sm text-xs overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setImageInputMode('upload')}
-                    className={`px-3 py-1 font-semibold transition-colors ${
-                      imageInputMode === 'upload' ? 'bg-midnight text-white' : 'text-neutral-700 bg-white'
-                    }`}
+                    className={`px-3 py-1.5 font-bold transition-colors ${imageInputMode === 'upload' ? 'bg-gold text-black border-r border-gold-dark' : 'text-black bg-white hover:bg-cream'
+                      }`}
                   >
                     Upload File
                   </button>
                   <button
                     type="button"
                     onClick={() => setImageInputMode('url')}
-                    className={`px-3 py-1 font-semibold transition-colors ${
-                      imageInputMode === 'url' ? 'bg-midnight text-white' : 'text-neutral-700 bg-white'
-                    }`}
+                    className={`px-3 py-1.5 font-bold transition-colors ${imageInputMode === 'url' ? 'bg-gold text-black' : 'text-black bg-white hover:bg-cream'
+                      }`}
                   >
                     Image URL
                   </button>
@@ -341,7 +339,7 @@ export const CreateAuctionPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-4 bg-midnight hover:bg-gold hover:text-midnight text-white text-xs uppercase tracking-[0.2em] font-bold rounded-sm transition-all shadow-md"
+                className="w-full py-4 bg-gold hover:bg-gold-hover text-black border border-gold-dark text-xs uppercase tracking-[0.2em] font-bold rounded-sm transition-all shadow-md"
               >
                 {loading ? 'Publishing Lot to Catalog...' : 'Publish Auction Lot'}
               </button>

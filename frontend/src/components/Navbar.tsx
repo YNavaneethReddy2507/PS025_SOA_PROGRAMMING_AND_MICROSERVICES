@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Wallet as WalletIcon, LogOut, Bell, User as UserIcon } from 'lucide-react';
+import { formatINR } from '../utils/format';
 
 export const Navbar: React.FC = () => {
   const { user, wallet, logout } = useAuth();
@@ -18,7 +19,7 @@ export const Navbar: React.FC = () => {
   return (
     <header className="sticky top-0 z-50 bg-midnight/95 backdrop-blur-md border-b border-white/10 transition-colors">
       <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-        
+
         {/* Brand Logo matching Canva prototype */}
         <Link to="/" className="flex flex-col group">
           <span className="font-serif text-xl tracking-[0.25em] uppercase text-gold font-bold group-hover:text-gold-light transition-colors">
@@ -72,9 +73,9 @@ export const Navbar: React.FC = () => {
           {user ? (
             <div className="flex items-center gap-3">
               {wallet && (
-                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded border border-gold/30 bg-gold/10 text-gold text-xs font-mono font-bold">
+                <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded border border-gold/40 bg-gold/15 text-gold text-xs font-mono font-bold">
                   <WalletIcon className="w-3.5 h-3.5 text-gold" />
-                  <span>${wallet.balance.toFixed(2)}</span>
+                  <span>{formatINR(wallet.balance, 2)}</span>
                 </div>
               )}
 

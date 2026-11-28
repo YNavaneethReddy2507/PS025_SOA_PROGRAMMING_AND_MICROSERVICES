@@ -50,4 +50,13 @@ public class AuthController {
         }
         return ResponseEntity.ok(response);
     }
+
+    @GetMapping("/users/{id}/summary")
+    public ResponseEntity<java.util.Map<String, Object>> getUserSummary(@PathVariable("id") Long id) {
+        com.auction.auth.dto.UserResponse user = authService.getUserById(id);
+        return ResponseEntity.ok(java.util.Map.of(
+                "id", user.getId(),
+                "username", user.getUsername()
+        ));
+    }
 }

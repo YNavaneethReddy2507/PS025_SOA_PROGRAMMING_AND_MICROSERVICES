@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import type { AuctionItem } from '../types';
 import { ArrowUpRight, Clock } from 'lucide-react';
+import { formatINR } from '../utils/format';
 
 interface Props {
   auction: AuctionItem;
@@ -82,9 +83,9 @@ export const AuctionCard: React.FC<Props> = ({ auction, theme = 'light', layout 
           </div>
 
           <div className={`flex flex-wrap items-center gap-4 text-[11px] font-mono pt-2 border-t ${isDark ? 'border-white/10 text-neutral-300' : 'border-neutral-200 text-black'}`}>
-            <span>Start: ${startingPrice.toLocaleString()}</span>
+            <span>Start: {formatINR(startingPrice)}</span>
             <span>•</span>
-            <span>Min Inc: +${(auction.minIncrement ?? auction.minBidIncrement ?? auction.minimumIncrement ?? 1).toLocaleString()}</span>
+            <span>Min Inc: +{formatINR(auction.minIncrement ?? auction.minBidIncrement ?? auction.minimumIncrement ?? 1)}</span>
           </div>
         </div>
 
@@ -98,7 +99,7 @@ export const AuctionCard: React.FC<Props> = ({ auction, theme = 'light', layout 
                 Current bid
               </span>
               <span className={`text-xl font-bold font-mono ${isDark ? 'text-white' : 'text-black'}`}>
-                ${currentPrice.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                {formatINR(currentPrice)}
               </span>
             </div>
 
@@ -173,7 +174,7 @@ export const AuctionCard: React.FC<Props> = ({ auction, theme = 'light', layout 
                 Current bid
               </span>
               <span className={`text-sm font-bold font-mono ${isDark ? 'text-white' : 'text-black'}`}>
-                ${currentPrice.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                {formatINR(currentPrice)}
               </span>
             </div>
 

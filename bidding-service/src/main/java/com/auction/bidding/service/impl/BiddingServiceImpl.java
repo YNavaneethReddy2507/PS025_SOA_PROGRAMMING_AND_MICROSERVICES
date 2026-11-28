@@ -1,6 +1,7 @@
 package com.auction.bidding.service.impl;
 
 import com.auction.bidding.client.AuctionClient;
+import com.auction.bidding.client.AuthClient;
 import com.auction.bidding.client.PaymentClient;
 import com.auction.bidding.dto.*;
 import com.auction.bidding.entity.AuctionBidState;
@@ -37,9 +38,11 @@ public class BiddingServiceImpl implements BiddingService {
     private final TransactionTemplate transactionTemplate;
     private final SimpMessagingTemplate messagingTemplate;
     private final PaymentClient paymentClient;
+    private final AuthClient authClient;
 
     // Per-auction mutex lock to serialize simultaneous concurrent bids
     private final ConcurrentHashMap<Long, ReentrantLock> auctionLocks = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Long, String> usernameCache = new ConcurrentHashMap<>();
 
     @Autowired
     public BiddingServiceImpl(
@@ -48,18 +51,30 @@ public class BiddingServiceImpl implements BiddingService {
             AuctionClient auctionClient,
             @Autowired(required = false) PlatformTransactionManager transactionManager,
             @Autowired(required = false) SimpMessagingTemplate messagingTemplate,
-            @Autowired(required = false) PaymentClient paymentClient) {
+            @Autowired(required = false) PaymentClient paymentClient,
+            @Autowired(required = false) AuthClient authClient) {
         this.bidRepository = bidRepository;
         this.stateRepository = stateRepository;
         this.auctionClient = auctionClient;
         this.transactionTemplate = transactionManager != null ? new TransactionTemplate(transactionManager) : null;
         this.messagingTemplate = messagingTemplate;
         this.paymentClient = paymentClient;
+        this.authClient = authClient;
+    }
+
+    public BiddingServiceImpl(
+            BidRepository bidRepository,
+            AuctionBidStateRepository stateRepository,
+            AuctionClient auctionClient,
+            PlatformTransactionManager transactionManager,
+            SimpMessagingTemplate messagingTemplate,
+            PaymentClient paymentClient) {
+        this(bidRepository, stateRepository, auctionClient, transactionManager, messagingTemplate, paymentClient, null);
     }
 
     public BiddingServiceImpl(BidRepository bidRepository, AuctionBidStateRepository stateRepository,
             AuctionClient auctionClient) {
-        this(bidRepository, stateRepository, auctionClient, null, null, null);
+        this(bidRepository, stateRepository, auctionClient, null, null, null, null);
     }
 
     @Override
@@ -160,7 +175,7 @@ public class BiddingServiceImpl implements BiddingService {
                 log.warn("Bid rejected: Bidder {} purse balance {} is less than bid amount {}",
                         bidderId, availablePurse, bidAmount);
                 throw new InsufficientBalanceException(String.format(
-                        "Insufficient purse balance ($%.2f). Your current purse amount must be greater than or equal to your bidding amount ($%.2f). Please deposit funds in your wallet.",
+                        "Insufficient purse balance (₹%.2f). Your current purse amount must be higher than or equal to your bidding amount (₹%.2f). Please deposit funds in your wallet.",
                         availablePurse, bidAmount));
             }
         }
@@ -196,6 +211,7 @@ public class BiddingServiceImpl implements BiddingService {
                 auctionId, bidAmount);
 
         // 10. Broadcast real-time WebSocket event
+        String bidderUsername = resolveBidderName(bidderId);
         if (messagingTemplate != null) {
             try {
                 BidWebSocketEvent event = BidWebSocketEvent.builder()
@@ -203,12 +219,13 @@ public class BiddingServiceImpl implements BiddingService {
                         .auctionId(auctionId)
                         .bidId(savedBid.getId())
                         .bidderId(bidderId)
+                        .bidderName(bidderUsername)
                         .amount(bidAmount)
                         .currentHighestBid(state.getCurrentHighestBid())
                         .winningBidderId(state.getWinningBidderId())
                         .totalBids(state.getTotalBidsCount())
                         .timestamp(LocalDateTime.now().toString())
-                        .message("New leading bid: $" + bidAmount)
+                        .message("New leading bid: ₹" + bidAmount)
                         .build();
                 messagingTemplate.convertAndSend("/topic/auctions/" + auctionId + "/bids", event);
                 messagingTemplate.convertAndSend("/topic/auctions/" + auctionId + "/highest", event);
@@ -331,11 +348,30 @@ public class BiddingServiceImpl implements BiddingService {
         });
     }
 
+    private String resolveBidderName(Long bidderId) {
+        if (bidderId == null) return null;
+        String cached = usernameCache.get(bidderId);
+        if (cached != null) return cached;
+        if (authClient != null) {
+            try {
+                UserSummaryDto user = authClient.getUserSummary(bidderId);
+                if (user != null && user.getUsername() != null) {
+                    usernameCache.put(bidderId, user.getUsername());
+                    return user.getUsername();
+                }
+            } catch (Exception ex) {
+                log.debug("Could not resolve bidder username for {}: {}", bidderId, ex.getMessage());
+            }
+        }
+        return null;
+    }
+
     private BidResponse mapToResponse(Bid bid, String message, boolean isWinning) {
         return BidResponse.builder()
                 .id(bid.getId())
                 .auctionId(bid.getAuctionId())
                 .bidderId(bid.getBidderId())
+                .bidderName(resolveBidderName(bid.getBidderId()))
                 .amount(bid.getAmount())
                 .status(bid.getStatus())
                 .acceptedAt(bid.getAcceptedAt())

@@ -3,8 +3,8 @@ import { useParams, Link } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import type { AuctionItem, BidRecord } from '../types';
+import { formatINR, formatBidDateTime } from '../utils/format';
 import { Client } from '@stomp/stompjs';
-import SockJS from 'sockjs-client';
 import {
   ShieldCheck,
   Tag,
@@ -33,9 +33,15 @@ export const AuctionDetailPage: React.FC = () => {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
 
-  // Best UI interactive layout controls
+  // Layout controls
   const [viewLayout, setViewLayout] = useState<'split' | 'theater'>('split');
   const [imageFit, setImageFit] = useState<'cover' | 'contain'>('cover');
+
+  const normalizeBid = (b: any): BidRecord => ({
+    ...b,
+    bidAmount: Number(b.bidAmount ?? b.amount ?? 0),
+    bidTime: b.bidTime || b.bidTimestamp || b.acceptedAt || '',
+  });
 
   const loadData = async () => {
     if (!id) return;
@@ -49,7 +55,8 @@ export const AuctionDetailPage: React.FC = () => {
         setAuction(aucRes.value.data);
       }
       if (bidsRes.status === 'fulfilled' && Array.isArray(bidsRes.value.data)) {
-        setBids(bidsRes.value.data.sort((a, b) => b.bidAmount - a.bidAmount));
+        const normalized = bidsRes.value.data.map(normalizeBid);
+        setBids(normalized.sort((a, b) => b.bidAmount - a.bidAmount));
       }
     } catch (err) {
       console.error("Error loading auction details", err);
@@ -68,12 +75,15 @@ export const AuctionDetailPage: React.FC = () => {
     }
   }, [user]);
 
-  // STOMP WebSocket Real-Time Connection
+  // Native STOMP WebSocket connection (avoids SockJS deprecated unload violation)
   useEffect(() => {
     if (!id) return;
 
+    const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const brokerURL = `${wsProtocol}//${window.location.host}/ws/bids-native`;
+
     const stompClient = new Client({
-      webSocketFactory: () => new SockJS('/ws/bids'),
+      brokerURL,
       reconnectDelay: 5000,
       debug: () => {},
       onConnect: () => {
@@ -81,14 +91,18 @@ export const AuctionDetailPage: React.FC = () => {
         stompClient.subscribe(`/topic/auctions/${id}/bids`, (message) => {
           try {
             const event = JSON.parse(message.body);
+            const liveAmount = Number(event.bidAmount ?? event.amount ?? event.currentHighestBid ?? 0);
+            const liveTime = event.bidTime || event.timestamp || new Date().toISOString();
+
             setAuction((prev) => {
               if (!prev) return prev;
               return {
                 ...prev,
-                currentHighestBid: event.bidAmount,
+                currentHighestBid: liveAmount || prev.currentHighestBid,
+                currentPrice: liveAmount || prev.currentPrice,
                 currentHighestBidderId: event.bidderId,
                 currentHighestBidderName: event.bidderName,
-                bidCount: (prev.bidCount || 0) + 1,
+                bidCount: event.totalBids || (prev.bidCount || 0) + 1,
               };
             });
 
@@ -98,8 +112,8 @@ export const AuctionDetailPage: React.FC = () => {
                 auctionId: Number(id),
                 bidderId: event.bidderId,
                 bidderName: event.bidderName,
-                bidAmount: event.bidAmount,
-                bidTime: event.bidTime || new Date().toISOString(),
+                bidAmount: liveAmount,
+                bidTime: liveTime,
               };
               return [newBid, ...prev.filter(b => b.id !== newBid.id)].sort((a, b) => b.bidAmount - a.bidAmount);
             });
@@ -107,6 +121,9 @@ export const AuctionDetailPage: React.FC = () => {
             console.error("WS message parse error", err);
           }
         });
+      },
+      onWebSocketClose: () => {
+        setWsConnected(false);
       },
       onDisconnect: () => {
         setWsConnected(false);
@@ -142,7 +159,7 @@ export const AuctionDetailPage: React.FC = () => {
         : (auction?.startingPrice ?? 0);
     const minAllowed = current + minInc;
     if (amount < minAllowed) {
-      setErrorMsg(`Bid must be at least $${minAllowed.toLocaleString(undefined, { minimumFractionDigits: 2 })}`);
+      setErrorMsg(`Bid must be at least ${formatINR(minAllowed, 2)}`);
       return;
     }
 
@@ -159,12 +176,12 @@ export const AuctionDetailPage: React.FC = () => {
           currentPurse = walletRes.data.balance;
         }
       } catch {
-        // Fallback to context balance if quick check fails; backend also enforces it
+        // Backend Feign check also enforces it
       }
 
       if (currentPurse < amount) {
         setErrorMsg(
-          `Insufficient purse balance ($${currentPurse.toLocaleString(undefined, { minimumFractionDigits: 2 })}). Your current purse amount must be higher than or equal to the bidding amount ($${amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}). Please add funds in your Wallet.`
+          `Insufficient purse balance (${formatINR(currentPurse, 2)}). Your current purse amount must be higher than or equal to the bidding amount (${formatINR(amount, 2)}). Please add funds in your Wallet.`
         );
         await refreshWallet();
         setSubmitting(false);
@@ -177,7 +194,7 @@ export const AuctionDetailPage: React.FC = () => {
         bidAmount: amount,
       });
 
-      setSuccessMsg(`Bid of $${amount.toLocaleString(undefined, { minimumFractionDigits: 2 })} accepted!`);
+      setSuccessMsg(`Bid of ${formatINR(amount, 2)} accepted!`);
       setBidAmount('');
       await refreshWallet();
       await loadData();
@@ -241,7 +258,7 @@ export const AuctionDetailPage: React.FC = () => {
           </Link>
 
           <div className="flex flex-wrap items-center gap-3">
-            {/* Layout Switcher Button for Best UI */}
+            {/* Layout Switcher Button */}
             <div
               className="inline-flex items-center rounded-sm border border-neutral-300 bg-white p-1 shadow-sm"
               role="group"
@@ -277,12 +294,12 @@ export const AuctionDetailPage: React.FC = () => {
 
             <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-sm text-xs font-mono font-bold border border-cream-border bg-white text-black shadow-sm">
               <span className={`w-2 h-2 rounded-full ${wsConnected ? 'bg-emerald-600 animate-pulse' : 'bg-neutral-400'}`}></span>
-              {wsConnected ? 'WebSocket Live' : 'Live Polling'}
+              {wsConnected ? 'WebSocket Live' : 'Live Feed'}
             </span>
           </div>
         </div>
 
-        {/* Main Content Grid (Adapts to Split vs Theater Layout) */}
+        {/* Main Content Grid */}
         <div className={`grid gap-8 ${viewLayout === 'theater' ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-3'}`}>
 
           {/* Lot Gallery & Details */}
@@ -304,7 +321,7 @@ export const AuctionDetailPage: React.FC = () => {
                   </span>
                 </div>
 
-                {/* Image Fit Layout Toggle */}
+                {/* Image Fit Toggle */}
                 <button
                   type="button"
                   onClick={() => setImageFit(prev => prev === 'cover' ? 'contain' : 'cover')}
@@ -340,19 +357,19 @@ export const AuctionDetailPage: React.FC = () => {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-5 rounded-sm bg-cream border border-cream-border text-xs">
                   <div>
                     <span className="text-neutral-700 uppercase tracking-wider font-semibold text-[10px] block mb-1">Starting Price</span>
-                    <span className="text-black font-bold font-mono text-sm">${startingPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                    <span className="text-black font-bold font-mono text-sm">{formatINR(startingPrice, 2)}</span>
                   </div>
                   <div>
                     <span className="text-neutral-700 uppercase tracking-wider font-semibold text-[10px] block mb-1">Min Increment</span>
-                    <span className="text-black font-bold font-mono text-sm">+${minIncrement.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                    <span className="text-black font-bold font-mono text-sm">+{formatINR(minIncrement, 2)}</span>
                   </div>
                   <div>
                     <span className="text-neutral-700 uppercase tracking-wider font-semibold text-[10px] block mb-1">Consignor</span>
                     <span className="text-black font-bold text-sm">{auction.sellerName || `Seller #${auction.sellerId}`}</span>
                   </div>
                   <div>
-                    <span className="text-neutral-700 uppercase tracking-wider font-semibold text-[10px] block mb-1">Closing Time</span>
-                    <span className="text-black font-bold font-mono text-sm">{new Date(auction.endTime).toLocaleTimeString()}</span>
+                    <span className="text-neutral-700 uppercase tracking-wider font-semibold text-[10px] block mb-1">Closing Date &amp; Time</span>
+                    <span className="text-black font-bold font-mono text-xs">{formatBidDateTime(auction.endTime)}</span>
                   </div>
                 </div>
               </div>
@@ -374,23 +391,23 @@ export const AuctionDetailPage: React.FC = () => {
                       <tr className="border-b border-cream-border text-black uppercase tracking-wider text-[10px]">
                         <th className="py-2.5">Bidder</th>
                         <th className="py-2.5">Amount</th>
-                        <th className="py-2.5">Timestamp</th>
+                        <th className="py-2.5">Date &amp; Time</th>
                         <th className="py-2.5 text-right">Status</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-cream-border font-mono">
                       {bids.map((b, idx) => (
                         <tr key={b.id || idx} className={idx === 0 ? 'bg-gold/15' : ''}>
-                          <td className="py-3 font-bold text-black">
+                          <td className="py-3 font-bold text-black font-sans">
                             {b.bidderName || `User #${b.bidderId}`}
                             {idx === 0 && (
-                              <span className="ml-2 px-1.5 py-0.5 rounded-sm text-[9px] bg-gold text-black border border-gold-dark font-bold uppercase tracking-wider">
+                              <span className="ml-2 px-1.5 py-0.5 rounded-sm text-[9px] font-mono bg-gold text-black border border-gold-dark font-bold uppercase tracking-wider">
                                 LEADING
                               </span>
                             )}
                           </td>
-                          <td className="py-3 font-bold text-black">${b.bidAmount.toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
-                          <td className="py-3 text-neutral-800">{new Date(b.bidTime).toLocaleTimeString()}</td>
+                          <td className="py-3 font-bold text-black">{formatINR(b.bidAmount, 2)}</td>
+                          <td className="py-3 text-neutral-800">{formatBidDateTime(b.bidTime || b.bidTimestamp || b.acceptedAt)}</td>
                           <td className="py-3 text-right">
                             <span className="px-2 py-0.5 rounded-sm text-[10px] bg-white border border-neutral-300 text-black font-bold">
                               VERIFIED
@@ -412,7 +429,7 @@ export const AuctionDetailPage: React.FC = () => {
                 {auction.status === 'ACTIVE' ? 'Current Highest Bid' : 'Auction Finished'}
               </div>
               <div className="font-serif text-4xl font-bold text-black mb-5">
-                ${currentPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                {formatINR(currentPrice, 2)}
               </div>
 
               {/* Current Purse Balance Box */}
@@ -435,11 +452,11 @@ export const AuctionDetailPage: React.FC = () => {
                     </Link>
                   </div>
                   <div className="font-mono text-lg font-bold text-black mt-1">
-                    ${purseBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    {formatINR(purseBalance, 2)}
                   </div>
                   {hasInsufficientPurse && (
                     <p className="text-[11px] text-red-700 font-semibold mt-1.5">
-                      Purse must be &ge; bidding amount (${amountToCheck.toLocaleString(undefined, { minimumFractionDigits: 2 })}).
+                      Purse must be &ge; bidding amount ({formatINR(amountToCheck, 2)}).
                     </p>
                   )}
                 </div>
@@ -448,7 +465,7 @@ export const AuctionDetailPage: React.FC = () => {
               {auction.status === 'CLOSED' && (
                 <div className="p-4 rounded-sm bg-cream border border-cream-border text-black text-xs mb-6">
                   <span className="font-bold block text-sm mb-1">Auction Closed</span>
-                  Winner: {auction.winnerId ? `User #${auction.winnerId}` : 'No winning bids'}.
+                  Winner: {auction.winnerId ? `Collector #${auction.winnerId}` : 'No winning bids'}.
                 </div>
               )}
 
@@ -479,10 +496,10 @@ export const AuctionDetailPage: React.FC = () => {
 
                   <div>
                     <label className="text-[11px] uppercase tracking-wider text-black font-bold block mb-2">
-                      Your Offer (Min: ${minNextBid.toLocaleString(undefined, { minimumFractionDigits: 2 })})
+                      Your Offer (Min: {formatINR(minNextBid, 2)})
                     </label>
                     <div className="relative">
-                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-black font-bold">$</span>
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-black font-bold">₹</span>
                       <input
                         type="number"
                         step="0.01"
@@ -501,21 +518,21 @@ export const AuctionDetailPage: React.FC = () => {
                       onClick={() => setBidAmount((minNextBid).toFixed(2))}
                       className="flex-1 py-2 rounded-sm bg-cream border border-neutral-300 text-xs font-mono font-bold text-black hover:bg-gold hover:border-gold-dark transition-colors"
                     >
-                      +${minIncrement.toFixed(0)}
+                      +₹{minIncrement.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                     </button>
                     <button
                       type="button"
                       onClick={() => setBidAmount((minNextBid + 500).toFixed(2))}
                       className="flex-1 py-2 rounded-sm bg-cream border border-neutral-300 text-xs font-mono font-bold text-black hover:bg-gold hover:border-gold-dark transition-colors"
                     >
-                      +$500
+                      +₹500
                     </button>
                     <button
                       type="button"
                       onClick={() => setBidAmount((minNextBid + 1000).toFixed(2))}
                       className="flex-1 py-2 rounded-sm bg-cream border border-neutral-300 text-xs font-mono font-bold text-black hover:bg-gold hover:border-gold-dark transition-colors"
                     >
-                      +$1K
+                      +₹1,000
                     </button>
                   </div>
 
@@ -546,7 +563,7 @@ export const AuctionDetailPage: React.FC = () => {
                   <span>Purse &amp; Mutex Verified</span>
                 </div>
                 <p className="text-[11px] text-neutral-800 leading-relaxed font-sans">
-                  Bids verify available purse funds and are atomically locked with zero race conditions on the distributed memory ledger.
+                  Bids verify available purse funds in INR and are atomically locked with zero race conditions on the distributed ledger.
                 </p>
               </div>
             </div>

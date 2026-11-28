@@ -8,6 +8,7 @@ public class BidWebSocketEvent {
     private Long auctionId;
     private Long bidId;
     private Long bidderId;
+    private String bidderName;
     private BigDecimal amount;
     private BigDecimal currentHighestBid;
     private Long winningBidderId;
@@ -19,12 +20,20 @@ public class BidWebSocketEvent {
     }
 
     public BidWebSocketEvent(String eventType, Long auctionId, Long bidId, Long bidderId,
-                             BigDecimal amount, BigDecimal currentHighestBid, Long winningBidderId,
-                             Long totalBids, String timestamp, String message) {
+            BigDecimal amount, BigDecimal currentHighestBid, Long winningBidderId,
+            Long totalBids, String timestamp, String message) {
+        this(eventType, auctionId, bidId, bidderId, null, amount, currentHighestBid, winningBidderId, totalBids,
+                timestamp, message);
+    }
+
+    public BidWebSocketEvent(String eventType, Long auctionId, Long bidId, Long bidderId, String bidderName,
+            BigDecimal amount, BigDecimal currentHighestBid, Long winningBidderId,
+            Long totalBids, String timestamp, String message) {
         this.eventType = eventType;
         this.auctionId = auctionId;
         this.bidId = bidId;
         this.bidderId = bidderId;
+        this.bidderName = bidderName;
         this.amount = amount;
         this.currentHighestBid = currentHighestBid;
         this.winningBidderId = winningBidderId;
@@ -67,6 +76,14 @@ public class BidWebSocketEvent {
 
     public void setBidderId(Long bidderId) {
         this.bidderId = bidderId;
+    }
+
+    public String getBidderName() {
+        return bidderName;
+    }
+
+    public void setBidderName(String bidderName) {
+        this.bidderName = bidderName;
     }
 
     public BigDecimal getAmount() {
@@ -122,6 +139,7 @@ public class BidWebSocketEvent {
         private Long auctionId;
         private Long bidId;
         private Long bidderId;
+        private String bidderName;
         private BigDecimal amount;
         private BigDecimal currentHighestBid;
         private Long winningBidderId;
@@ -146,6 +164,11 @@ public class BidWebSocketEvent {
 
         public Builder bidderId(Long bidderId) {
             this.bidderId = bidderId;
+            return this;
+        }
+
+        public Builder bidderName(String bidderName) {
+            this.bidderName = bidderName;
             return this;
         }
 
@@ -180,7 +203,7 @@ public class BidWebSocketEvent {
         }
 
         public BidWebSocketEvent build() {
-            return new BidWebSocketEvent(eventType, auctionId, bidId, bidderId,
+            return new BidWebSocketEvent(eventType, auctionId, bidId, bidderId, bidderName,
                     amount, currentHighestBid, winningBidderId, totalBids, timestamp, message);
         }
     }

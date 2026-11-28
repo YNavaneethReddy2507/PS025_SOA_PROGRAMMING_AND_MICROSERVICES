@@ -36,7 +36,10 @@ export interface BidRecord {
   bidderId: number;
   bidderName?: string;
   bidAmount: number;
-  bidTime: string;
+  amount?: number;
+  bidTime?: string;
+  bidTimestamp?: string;
+  acceptedAt?: string;
   status?: string;
 }
 

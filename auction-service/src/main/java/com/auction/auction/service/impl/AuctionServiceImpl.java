@@ -1,5 +1,6 @@
 package com.auction.auction.service.impl;
 
+import com.auction.auction.client.AuthClient;
 import com.auction.auction.client.BiddingClient;
 import com.auction.auction.client.PaymentClient;
 import com.auction.auction.dto.*;
@@ -35,26 +36,36 @@ public class AuctionServiceImpl implements AuctionService {
     private final AuctionRepository auctionRepository;
     private final BiddingClient biddingClient;
     private final PaymentClient paymentClient;
+    private final AuthClient authClient;
     private final TransactionTemplate transactionTemplate;
 
-    // Mutex lock per auction to serialize simultaneous state transitions and closures
+    // Mutex lock per auction to serialize simultaneous state transitions and
+    // closures
     private final ConcurrentHashMap<Long, ReentrantLock> auctionLocks = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Long, String> sellerUsernameCache = new ConcurrentHashMap<>();
 
     @Autowired
     public AuctionServiceImpl(
             AuctionRepository auctionRepository,
             BiddingClient biddingClient,
             PaymentClient paymentClient,
-            @Autowired(required = false) PlatformTransactionManager transactionManager
-    ) {
+            @Autowired(required = false) AuthClient authClient,
+            @Autowired(required = false) PlatformTransactionManager transactionManager) {
         this.auctionRepository = auctionRepository;
         this.biddingClient = biddingClient;
         this.paymentClient = paymentClient;
+        this.authClient = authClient;
         this.transactionTemplate = transactionManager != null ? new TransactionTemplate(transactionManager) : null;
     }
 
-    public AuctionServiceImpl(AuctionRepository auctionRepository, BiddingClient biddingClient, PaymentClient paymentClient) {
-        this(auctionRepository, biddingClient, paymentClient, null);
+    public AuctionServiceImpl(AuctionRepository auctionRepository, BiddingClient biddingClient,
+            PaymentClient paymentClient, PlatformTransactionManager transactionManager) {
+        this(auctionRepository, biddingClient, paymentClient, null, transactionManager);
+    }
+
+    public AuctionServiceImpl(AuctionRepository auctionRepository, BiddingClient biddingClient,
+            PaymentClient paymentClient) {
+        this(auctionRepository, biddingClient, paymentClient, null, null);
     }
 
     private <T> T executeInTransaction(Supplier<T> action) {
@@ -88,7 +99,8 @@ public class AuctionServiceImpl implements AuctionService {
             throw new IllegalArgumentException("Auction end time must be after start time");
         }
 
-        AuctionStatus initialStatus = start.isAfter(LocalDateTime.now()) ? AuctionStatus.SCHEDULED : AuctionStatus.ACTIVE;
+        AuctionStatus initialStatus = start.isAfter(LocalDateTime.now()) ? AuctionStatus.SCHEDULED
+                : AuctionStatus.ACTIVE;
 
         Auction auction = Auction.builder()
                 .title(request.getTitle().trim())
@@ -106,7 +118,8 @@ public class AuctionServiceImpl implements AuctionService {
                 .build();
 
         Auction savedAuction = auctionRepository.save(auction);
-        log.info("Auction successfully created with ID: {} and status: {}", savedAuction.getId(), savedAuction.getStatus());
+        log.info("Auction successfully created with ID: {} and status: {}", savedAuction.getId(),
+                savedAuction.getStatus());
 
         return mapToResponse(savedAuction);
     }
@@ -203,7 +216,8 @@ public class AuctionServiceImpl implements AuctionService {
                 auction.setReservePrice(request.getReservePrice());
             }
             if (request.getEndTime() != null) {
-                if (request.getEndTime().isBefore(auction.getStartTime()) || request.getEndTime().isEqual(auction.getStartTime())) {
+                if (request.getEndTime().isBefore(auction.getStartTime())
+                        || request.getEndTime().isEqual(auction.getStartTime())) {
                     throw new IllegalArgumentException("End time must be after start time");
                 }
                 auction.setEndTime(request.getEndTime());
@@ -300,10 +314,12 @@ public class AuctionServiceImpl implements AuctionService {
                     if (clearance != null && clearance.getWinningBidderId() != null) {
                         auction.setWinnerId(clearance.getWinningBidderId());
                         auction.setCurrentPrice(clearance.getWinningAmount());
-                        log.info("Auction ID {} closed with winner: {}, amount: {}", id, clearance.getWinningBidderId(), clearance.getWinningAmount());
+                        log.info("Auction ID {} closed with winner: {}, amount: {}", id, clearance.getWinningBidderId(),
+                                clearance.getWinningAmount());
                     }
                 } catch (Exception e) {
-                    log.warn("Could not fetch clearance from Bidding Service during close for auction {}: {}", id, e.getMessage());
+                    log.warn("Could not fetch clearance from Bidding Service during close for auction {}: {}", id,
+                            e.getMessage());
                 }
 
                 Auction saved = auctionRepository.save(auction);
@@ -349,7 +365,8 @@ public class AuctionServiceImpl implements AuctionService {
                 Auction auction = findAuctionOrThrow(id);
 
                 if (auction.getStatus() != AuctionStatus.ACTIVE) {
-                    throw new InvalidAuctionStateException("Cannot place bid on non-active auction. Current status: " + auction.getStatus());
+                    throw new InvalidAuctionStateException(
+                            "Cannot place bid on non-active auction. Current status: " + auction.getStatus());
                 }
 
                 if (auction.getSellerId().equals(request.getBidderId())) {
@@ -360,7 +377,8 @@ public class AuctionServiceImpl implements AuctionService {
                 auction.setWinnerId(request.getBidderId());
 
                 Auction saved = auctionRepository.save(auction);
-                log.info("Updated highest bid for auction ID {} to amount {} by user {}", id, request.getAmount(), request.getBidderId());
+                log.info("Updated highest bid for auction ID {} to amount {} by user {}", id, request.getAmount(),
+                        request.getBidderId());
                 return mapToResponse(saved);
             });
         } finally {
@@ -411,19 +429,22 @@ public class AuctionServiceImpl implements AuctionService {
                     clearanceResult = biddingClient.calculateClearance(id);
                 } catch (Exception e) {
                     log.warn("Could not fetch clearance from Bidding Service for auction {}: {}", id, e.getMessage());
-                    BigDecimal reserve = auction.getReservePrice() != null ? auction.getReservePrice() : auction.getStartingPrice();
+                    BigDecimal reserve = auction.getReservePrice() != null ? auction.getReservePrice()
+                            : auction.getStartingPrice();
                     clearanceResult = ClearanceResultDto.builder()
                             .auctionId(id)
                             .winningBidderId(auction.getWinnerId())
                             .winningAmount(auction.getCurrentPrice())
-                            .reserveMet(auction.getCurrentPrice() != null && auction.getCurrentPrice().compareTo(reserve) >= 0)
+                            .reserveMet(auction.getCurrentPrice() != null
+                                    && auction.getCurrentPrice().compareTo(reserve) >= 0)
                             .clearedAt(LocalDateTime.now())
                             .clearanceStatus("CLEARED_LOCAL")
                             .message("Local clearance fallback")
                             .build();
                 }
 
-                if (clearanceResult != null && clearanceResult.getWinningBidderId() != null && clearanceResult.isReserveMet()) {
+                if (clearanceResult != null && clearanceResult.getWinningBidderId() != null
+                        && clearanceResult.isReserveMet()) {
                     auction.setWinnerId(clearanceResult.getWinningBidderId());
                     auction.setCurrentPrice(clearanceResult.getWinningAmount());
 
@@ -436,7 +457,8 @@ public class AuctionServiceImpl implements AuctionService {
                                 .build();
 
                         PaymentSettlementResponse paymentResponse = paymentClient.processSettlement(settlementRequest);
-                        log.info("Auction ID {} settled successfully with payment tx: {}", id, paymentResponse.getTransactionId());
+                        log.info("Auction ID {} settled successfully with payment tx: {}", id,
+                                paymentResponse.getTransactionId());
                     } catch (Exception e) {
                         log.error("Payment settlement failed for auction ID {}: {}", id, e.getMessage());
                     }
@@ -484,6 +506,26 @@ public class AuctionServiceImpl implements AuctionService {
         }
     }
 
+    private String resolveSellerName(Long sellerId) {
+        if (sellerId == null)
+            return null;
+        String cached = sellerUsernameCache.get(sellerId);
+        if (cached != null)
+            return cached;
+        if (authClient != null) {
+            try {
+                UserSummaryDto user = authClient.getUserSummary(sellerId);
+                if (user != null && user.getUsername() != null) {
+                    sellerUsernameCache.put(sellerId, user.getUsername());
+                    return user.getUsername();
+                }
+            } catch (Exception e) {
+                log.debug("Could not resolve seller username for {}: {}", sellerId, e.getMessage());
+            }
+        }
+        return null;
+    }
+
     private AuctionResponse mapToResponse(Auction a) {
         return AuctionResponse.builder()
                 .id(a.getId())
@@ -497,6 +539,7 @@ public class AuctionServiceImpl implements AuctionService {
                 .reservePrice(a.getReservePrice())
                 .winnerId(a.getWinnerId())
                 .sellerId(a.getSellerId())
+                .sellerName(resolveSellerName(a.getSellerId()))
                 .status(a.getStatus())
                 .startTime(a.getStartTime())
                 .endTime(a.getEndTime())
