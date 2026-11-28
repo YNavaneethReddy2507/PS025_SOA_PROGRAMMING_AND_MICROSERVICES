@@ -52,7 +52,7 @@ public class Auction {
     @Column(name = "winner_id")
     private Long winnerId;
 
-    @Column(name = "image_url", length = 512)
+    @Column(name = "image_url", columnDefinition = "LONGTEXT")
     private String imageUrl;
 
     @Version
