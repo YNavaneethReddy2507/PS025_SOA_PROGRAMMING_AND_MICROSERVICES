@@ -9,6 +9,7 @@ import com.auction.auction.dto.PaymentSettlementResponse;
 import com.auction.auction.dto.UpdateHighestBidRequest;
 import com.auction.auction.entity.AuctionStatus;
 import com.auction.auction.repository.AuctionRepository;
+import com.auction.auction.security.JwtUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -46,6 +47,9 @@ class EndToEndLifecycleIntegrationTest {
 
     @Autowired
     private AuctionRepository auctionRepository;
+
+    @Autowired
+    private JwtUtil jwtUtil;
 
     @MockBean
     private BiddingClient biddingClient;
@@ -101,13 +105,21 @@ class EndToEndLifecycleIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
 
-        // 3. Place Bid 1: Bidder 1 bids $120.00
+        String internalBearer = "Bearer " + jwtUtil.generateInternalServiceToken();
+
+        // 3. Place Bid 1: Unauthenticated caller is rejected (403); internal service updates highest bid ($120.00)
         UpdateHighestBidRequest bid1 = UpdateHighestBidRequest.builder()
                 .bidderId(bidder1Id)
                 .amount(new BigDecimal("120.00"))
                 .build();
 
         mockMvc.perform(put("/api/auctions/" + auctionId + "/highest-bid")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(bid1)))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(put("/api/auctions/" + auctionId + "/highest-bid")
+                        .header("Authorization", internalBearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(bid1)))
                 .andExpect(status().isOk())
@@ -121,6 +133,7 @@ class EndToEndLifecycleIntegrationTest {
                 .build();
 
         mockMvc.perform(put("/api/auctions/" + auctionId + "/highest-bid")
+                        .header("Authorization", internalBearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(bid2)))
                 .andExpect(status().isOk())
@@ -153,8 +166,9 @@ class EndToEndLifecycleIntegrationTest {
         when(biddingClient.calculateClearance(eq(auctionId))).thenReturn(clearanceResult);
         when(paymentClient.processSettlement(any(PaymentSettlementRequest.class))).thenReturn(settlementResponse);
 
-        // 6. Close Auction: Seller triggers auction closure and clearance
-        mockMvc.perform(post("/api/auctions/" + auctionId + "/clear"))
+        // 6. Close Auction: Seller/Internal triggers auction closure and clearance
+        mockMvc.perform(post("/api/auctions/" + auctionId + "/clear")
+                        .header("Authorization", internalBearer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.winningBidderId").value(bidder2Id))
                 .andExpect(jsonPath("$.winningAmount").value(160.00))
@@ -168,6 +182,7 @@ class EndToEndLifecycleIntegrationTest {
                 .build();
 
         mockMvc.perform(put("/api/auctions/" + auctionId + "/highest-bid")
+                        .header("Authorization", internalBearer)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(postCloseBid)))
                 .andExpect(status().isConflict());

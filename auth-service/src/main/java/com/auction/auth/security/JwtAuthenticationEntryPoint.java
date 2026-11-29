@@ -35,7 +35,7 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
         ErrorResponse errorResponse = ErrorResponse.builder()
                 .status(HttpStatus.UNAUTHORIZED.value())
                 .error(HttpStatus.UNAUTHORIZED.getReasonPhrase())
-                .message("Full authentication is required to access this resource: " + authException.getMessage())
+                .message("Authentication is required to access this resource")
                 .path(request.getRequestURI())
                 .timestamp(LocalDateTime.now())
                 .build();

@@ -20,7 +20,7 @@ export default {
         gold: {
           DEFAULT: '#C5A880',
           light: '#D9C1A0',
-          dark: '#AB8B61',
+          dark: '#7C5C34',
           hover: '#B5966E',
           surface: '#FBF8F3',
           border: 'rgba(197, 168, 128, 0.35)',

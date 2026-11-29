@@ -4,12 +4,14 @@ import com.auction.payment.client.AuctionClient;
 import com.auction.payment.dto.*;
 import com.auction.payment.entity.AppliedCoupon;
 import com.auction.payment.entity.Coupon;
+import com.auction.payment.entity.DepositRequestStatus;
 import com.auction.payment.entity.DiscountType;
 import com.auction.payment.entity.Payment;
 import com.auction.payment.entity.PaymentStatus;
 import com.auction.payment.entity.PaymentTransaction;
 import com.auction.payment.entity.TransactionType;
 import com.auction.payment.entity.Wallet;
+import com.auction.payment.entity.WalletDepositRequestEntity;
 import com.auction.payment.exception.*;
 import com.auction.payment.processor.PaymentProcessingRequest;
 import com.auction.payment.processor.PaymentProcessingResult;
@@ -18,6 +20,7 @@ import com.auction.payment.repository.AppliedCouponRepository;
 import com.auction.payment.repository.CouponRepository;
 import com.auction.payment.repository.PaymentRepository;
 import com.auction.payment.repository.PaymentTransactionRepository;
+import com.auction.payment.repository.WalletDepositRequestRepository;
 import com.auction.payment.repository.WalletRepository;
 import com.auction.payment.service.PaymentService;
 import org.slf4j.Logger;
@@ -55,6 +58,7 @@ public class PaymentServiceImpl implements PaymentService {
     private final TransactionTemplate transactionTemplate;
     private final CouponRepository couponRepository;
     private final AppliedCouponRepository appliedCouponRepository;
+    private final WalletDepositRequestRepository depositRequestRepository;
 
     private final ConcurrentHashMap<Long, ReentrantLock> auctionLocks = new ConcurrentHashMap<>();
 
@@ -70,7 +74,8 @@ public class PaymentServiceImpl implements PaymentService {
             @Autowired(required = false) PaymentProcessor paymentProcessor,
             @Autowired(required = false) PlatformTransactionManager transactionManager,
             @Autowired(required = false) CouponRepository couponRepository,
-            @Autowired(required = false) AppliedCouponRepository appliedCouponRepository) {
+            @Autowired(required = false) AppliedCouponRepository appliedCouponRepository,
+            @Autowired(required = false) WalletDepositRequestRepository depositRequestRepository) {
         this.walletRepository = walletRepository;
         this.transactionRepository = transactionRepository;
         this.paymentRepository = paymentRepository;
@@ -79,6 +84,20 @@ public class PaymentServiceImpl implements PaymentService {
         this.transactionTemplate = transactionManager != null ? new TransactionTemplate(transactionManager) : null;
         this.couponRepository = couponRepository;
         this.appliedCouponRepository = appliedCouponRepository;
+        this.depositRequestRepository = depositRequestRepository;
+    }
+
+    public PaymentServiceImpl(
+            WalletRepository walletRepository,
+            PaymentTransactionRepository transactionRepository,
+            PaymentRepository paymentRepository,
+            AuctionClient auctionClient,
+            PaymentProcessor paymentProcessor,
+            PlatformTransactionManager transactionManager,
+            CouponRepository couponRepository,
+            AppliedCouponRepository appliedCouponRepository) {
+        this(walletRepository, transactionRepository, paymentRepository, auctionClient, paymentProcessor,
+                transactionManager, couponRepository, appliedCouponRepository, null);
     }
 
     public PaymentServiceImpl(
@@ -89,7 +108,7 @@ public class PaymentServiceImpl implements PaymentService {
             PaymentProcessor paymentProcessor,
             PlatformTransactionManager transactionManager) {
         this(walletRepository, transactionRepository, paymentRepository, auctionClient, paymentProcessor,
-                transactionManager, null, null);
+                transactionManager, null, null, null);
     }
 
     public PaymentServiceImpl(
@@ -99,11 +118,11 @@ public class PaymentServiceImpl implements PaymentService {
             AuctionClient auctionClient,
             PaymentProcessor paymentProcessor) {
         this(walletRepository, transactionRepository, paymentRepository, auctionClient, paymentProcessor, null, null,
-                null);
+                null, null);
     }
 
     public PaymentServiceImpl(WalletRepository walletRepository, PaymentTransactionRepository transactionRepository) {
-        this(walletRepository, transactionRepository, null, null, null, null, null, null);
+        this(walletRepository, transactionRepository, null, null, null, null, null, null, null);
     }
 
     private <T> T executeInTransaction(Supplier<T> action) {
@@ -117,32 +136,41 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     @Transactional
     public WalletResponse deposit(Long userId, WalletDepositRequest request) {
-        log.info("Processing wallet deposit of {} for user ID {}", request.getAmount(), userId);
+        return creditWalletAtomic(userId, request.getAmount(),
+                request.getNote() != null && !request.getNote().isBlank() ? request.getNote().trim() : "Admin-approved wallet deposit");
+    }
 
-        Wallet wallet = walletRepository.findByUserId(userId).orElseGet(() -> Wallet.builder()
+    private WalletResponse creditWalletAtomic(Long userId, BigDecimal amount, String remarks) {
+        log.info("Crediting wallet of user ID {} with {}", userId, amount);
+
+        Wallet wallet = findWalletForUpdateOrFind(userId).orElseGet(() -> Wallet.builder()
                 .userId(userId)
                 .balance(BigDecimal.ZERO)
                 .lockedBalance(BigDecimal.ZERO)
                 .build());
 
-        wallet.setBalance(wallet.getBalance().add(request.getAmount()));
+        wallet.setBalance(wallet.getBalance().add(amount));
         Wallet savedWallet = walletRepository.save(wallet);
 
-        // Record deposit transaction
         PaymentTransaction tx = PaymentTransaction.builder()
                 .transactionId(UUID.randomUUID().toString())
                 .buyerId(userId)
-                .amount(request.getAmount())
+                .amount(amount)
                 .platformFee(BigDecimal.ZERO)
                 .netSellerPayout(BigDecimal.ZERO)
                 .status(PaymentStatus.COMPLETED)
                 .type(TransactionType.DEPOSIT)
-                .remarks("Wallet deposit")
+                .remarks(remarks)
                 .build();
         transactionRepository.save(tx);
 
-        log.info("Deposit completed. New balance for user {}: {}", userId, savedWallet.getBalance());
+        log.info("Wallet credited cleanly for user {}: newBalance={}", userId, savedWallet.getBalance());
         return mapToWalletResponse(savedWallet);
+    }
+
+    private Optional<Wallet> findWalletForUpdateOrFind(Long userId) {
+        Optional<Wallet> locked = walletRepository.findByUserIdForUpdate(userId);
+        return locked != null && locked.isPresent() ? locked : walletRepository.findByUserId(userId);
     }
 
     @Override
@@ -188,10 +216,10 @@ public class PaymentServiceImpl implements PaymentService {
             return mapToSettlementResponse(tx);
         }
 
-        // 2. Fetch or initialize buyer wallet
-        Wallet buyerWallet = walletRepository.findByUserId(buyerId).orElseGet(() -> Wallet.builder()
+        // 2. Fetch or initialize buyer wallet (never pre-populate phantom balance)
+        Wallet buyerWallet = findWalletForUpdateOrFind(buyerId).orElseGet(() -> Wallet.builder()
                 .userId(buyerId)
-                .balance(new BigDecimal("100000.00"))
+                .balance(BigDecimal.ZERO)
                 .lockedBalance(BigDecimal.ZERO)
                 .build());
 
@@ -222,7 +250,7 @@ public class PaymentServiceImpl implements PaymentService {
         }
 
         // 3. Fetch or initialize seller wallet
-        Wallet sellerWallet = walletRepository.findByUserId(sellerId).orElseGet(() -> Wallet.builder()
+        Wallet sellerWallet = findWalletForUpdateOrFind(sellerId).orElseGet(() -> Wallet.builder()
                 .userId(sellerId)
                 .balance(BigDecimal.ZERO)
                 .lockedBalance(BigDecimal.ZERO)
@@ -272,6 +300,19 @@ public class PaymentServiceImpl implements PaymentService {
     public TransactionResponse getTransactionById(String transactionId) {
         PaymentTransaction tx = transactionRepository.findByTransactionId(transactionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Transaction not found: " + transactionId));
+        return mapToTransactionResponse(tx);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TransactionResponse getTransactionById(String transactionId, Long callerUserId, String callerRole) {
+        PaymentTransaction tx = transactionRepository.findByTransactionId(transactionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Transaction not found: " + transactionId));
+        if (!isAdmin(callerRole) && !isInternalService(callerRole)) {
+            if (callerUserId == null || (!callerUserId.equals(tx.getBuyerId()) && !callerUserId.equals(tx.getSellerId()))) {
+                throw new AccessDeniedException("You are not authorized to view this transaction");
+            }
+        }
         return mapToTransactionResponse(tx);
     }
 
@@ -485,10 +526,132 @@ public class PaymentServiceImpl implements PaymentService {
     @Override
     @Transactional(readOnly = true)
     public WalletResponse getWalletByUserId(Long userId, Long callerUserId, String callerRole) {
-        if (!isAdmin(callerRole) && (callerUserId == null || !callerUserId.equals(userId))) {
+        if (!isAdmin(callerRole) && !isInternalService(callerRole)
+                && (callerUserId == null || !callerUserId.equals(userId))) {
             throw new AccessDeniedException("You are not authorized to view another user's wallet");
         }
         return getWalletByUserId(userId);
+    }
+
+    @Override
+    @Transactional
+    public WalletDepositRequestResponse submitDepositRequest(Long userId, WalletDepositRequest request) {
+        if (userId == null) {
+            throw new UnauthorizedException("User must be authenticated to request wallet funds");
+        }
+        WalletDepositRequestEntity entity = new WalletDepositRequestEntity();
+        entity.setRequestId("req-" + UUID.randomUUID());
+        entity.setUserId(userId);
+        entity.setAmount(request.getAmount().setScale(4, RoundingMode.HALF_UP));
+        entity.setPaymentReference(request.getPaymentReference() != null ? request.getPaymentReference().trim() : null);
+        entity.setUserNote(request.getNote() != null ? request.getNote().trim() : null);
+        entity.setStatus(DepositRequestStatus.PENDING);
+
+        WalletDepositRequestEntity saved = depositRequestRepository.save(entity);
+        log.info("Submitted pending wallet deposit request {} for user ID {}: amount={}",
+                saved.getRequestId(), userId, saved.getAmount());
+        return mapToDepositRequestResponse(saved);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<WalletDepositRequestResponse> getMyDepositRequests(Long userId) {
+        if (userId == null) {
+            throw new UnauthorizedException("Authentication required");
+        }
+        return depositRequestRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
+                .map(this::mapToDepositRequestResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<WalletDepositRequestResponse> getAllDepositRequests(String status, String callerRole) {
+        if (!isAdmin(callerRole)) {
+            throw new AccessDeniedException("Administrator privileges required to review deposit requests");
+        }
+        List<WalletDepositRequestEntity> list;
+        if (status != null && !status.isBlank()) {
+            DepositRequestStatus parsed = DepositRequestStatus.valueOf(status.trim().toUpperCase());
+            list = depositRequestRepository.findByStatusOrderByCreatedAtDesc(parsed);
+        } else {
+            list = depositRequestRepository.findAllByOrderByCreatedAtDesc();
+        }
+        return list.stream().map(this::mapToDepositRequestResponse).collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional
+    public WalletDepositRequestResponse approveDepositRequest(Long id, Long adminUserId, String callerRole, String remarks) {
+        if (!isAdmin(callerRole)) {
+            throw new AccessDeniedException("Administrator privileges required to approve wallet deposits");
+        }
+        WalletDepositRequestEntity req = depositRequestRepository.findByIdForUpdate(id)
+                .or(() -> depositRequestRepository.findById(id))
+                .orElseThrow(() -> new ResourceNotFoundException("Deposit request not found with ID: " + id));
+        if (req.getStatus() != DepositRequestStatus.PENDING) {
+            throw new InvalidPaymentException("Deposit request #" + id + " was already " + req.getStatus());
+        }
+
+        String refPart = req.getPaymentReference() != null && !req.getPaymentReference().isBlank()
+                ? " (Ref: " + req.getPaymentReference() + ")"
+                : "";
+        String notePart = remarks != null && !remarks.isBlank() ? " - " + remarks.trim() : "";
+        String txRemark = "Admin-approved deposit request " + req.getRequestId() + refPart + notePart;
+        if (txRemark.length() > 255) {
+            txRemark = txRemark.substring(0, 255);
+        }
+
+        creditWalletAtomic(req.getUserId(), req.getAmount(), txRemark);
+
+        req.setStatus(DepositRequestStatus.APPROVED);
+        req.setReviewedByAdminId(adminUserId);
+        req.setAdminRemarks(remarks != null ? remarks.trim() : "Approved by Admin");
+        req.setReviewedAt(LocalDateTime.now());
+        WalletDepositRequestEntity saved = depositRequestRepository.save(req);
+
+        log.info("Admin {} approved deposit request {} for user {}: amount={}",
+                adminUserId, saved.getRequestId(), saved.getUserId(), saved.getAmount());
+        return mapToDepositRequestResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public WalletDepositRequestResponse rejectDepositRequest(Long id, Long adminUserId, String callerRole, String remarks) {
+        if (!isAdmin(callerRole)) {
+            throw new AccessDeniedException("Administrator privileges required to reject wallet deposits");
+        }
+        WalletDepositRequestEntity req = depositRequestRepository.findByIdForUpdate(id)
+                .or(() -> depositRequestRepository.findById(id))
+                .orElseThrow(() -> new ResourceNotFoundException("Deposit request not found with ID: " + id));
+        if (req.getStatus() != DepositRequestStatus.PENDING) {
+            throw new InvalidPaymentException("Deposit request #" + id + " was already " + req.getStatus());
+        }
+
+        req.setStatus(DepositRequestStatus.REJECTED);
+        req.setReviewedByAdminId(adminUserId);
+        req.setAdminRemarks(remarks != null && !remarks.isBlank() ? remarks.trim() : "Rejected by Admin");
+        req.setReviewedAt(LocalDateTime.now());
+        WalletDepositRequestEntity saved = depositRequestRepository.save(req);
+
+        log.info("Admin {} rejected deposit request {} for user {}", adminUserId, saved.getRequestId(), saved.getUserId());
+        return mapToDepositRequestResponse(saved);
+    }
+
+    private WalletDepositRequestResponse mapToDepositRequestResponse(WalletDepositRequestEntity e) {
+        WalletDepositRequestResponse r = new WalletDepositRequestResponse();
+        r.setId(e.getId());
+        r.setRequestId(e.getRequestId());
+        r.setUserId(e.getUserId());
+        r.setAmount(e.getAmount());
+        r.setPaymentReference(e.getPaymentReference());
+        r.setUserNote(e.getUserNote());
+        r.setStatus(e.getStatus());
+        r.setReviewedByAdminId(e.getReviewedByAdminId());
+        r.setAdminRemarks(e.getAdminRemarks());
+        r.setCreatedAt(e.getCreatedAt());
+        r.setReviewedAt(e.getReviewedAt());
+        return r;
     }
 
     private void verifyPaymentAccess(Payment payment, Long callerUserId, String callerRole) {
@@ -516,6 +679,10 @@ public class PaymentServiceImpl implements PaymentService {
 
     private boolean isAdmin(String role) {
         return role != null && ("ROLE_ADMIN".equalsIgnoreCase(role) || "ADMIN".equalsIgnoreCase(role));
+    }
+
+    private boolean isInternalService(String role) {
+        return role != null && ("INTERNAL_SERVICE".equalsIgnoreCase(role) || "ROLE_INTERNAL_SERVICE".equalsIgnoreCase(role));
     }
 
     private PaymentResponse mapToPaymentResponse(Payment p, String message) {
@@ -620,6 +787,15 @@ public class PaymentServiceImpl implements PaymentService {
         BigDecimal evalAmount = baseAmount != null && baseAmount.compareTo(BigDecimal.ZERO) > 0
                 ? baseAmount
                 : BigDecimal.ZERO;
+        if (evalAmount.compareTo(BigDecimal.ZERO) <= 0 && auctionId != null && auctionClient != null) {
+            try {
+                AuctionDto auction = auctionClient.getAuctionById(auctionId);
+                if (auction != null && auction.getCurrentPrice() != null) {
+                    evalAmount = auction.getCurrentPrice();
+                }
+            } catch (Exception ignored) {
+            }
+        }
         validateCouponOrThrow(coupon, evalAmount);
 
         if (auctionId != null) {

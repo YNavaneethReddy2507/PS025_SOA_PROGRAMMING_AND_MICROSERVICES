@@ -3,7 +3,15 @@ import { useParams, Link } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import type { AuctionItem, BidRecord, Coupon, CouponApplication } from '../types';
-import { formatINR, formatBidDateTime, formatCountdown } from '../utils/format';
+import {
+  formatINR,
+  formatBidDateTime,
+  formatCountdown,
+  FALLBACK_AUCTION_IMAGE,
+  getEffectiveAuctionPrice,
+  getEffectiveMinIncrement,
+  extractApiErrorMessage,
+} from '../utils/format';
 import { Client } from '@stomp/stompjs';
 import {
   ShieldCheck,
@@ -190,6 +198,7 @@ export const AuctionDetailPage: React.FC = () => {
   // Seller or Admin: Stop & Settle Auction Now
   const handleStopAuction = async () => {
     if (!id || !auction) return;
+    if (!window.confirm('Stop this auction immediately and settle the highest bidder’s purse?')) return;
     setActionLoading('stop');
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -199,9 +208,8 @@ export const AuctionDetailPage: React.FC = () => {
       setSuccessMsg("Auction stopped and settled! Highest bidder's purse has been debited and seller credited.");
       await refreshWallet();
       await loadData();
-    } catch (err: any) {
-      const msg = err.response?.data?.message || err.response?.data || "Could not stop auction";
-      setErrorMsg(typeof msg === 'string' ? msg : JSON.stringify(msg));
+    } catch (err: unknown) {
+      setErrorMsg(extractApiErrorMessage(err, 'Could not stop auction'));
     } finally {
       setActionLoading(null);
     }
@@ -279,13 +287,9 @@ export const AuctionDetailPage: React.FC = () => {
       return;
     }
 
-    const minInc = auction?.minIncrement ?? auction?.minBidIncrement ?? auction?.minimumIncrement ?? 1;
-    const current = (auction?.currentHighestBid && auction.currentHighestBid > 0)
-      ? auction.currentHighestBid
-      : (auction?.currentPrice && auction.currentPrice > 0)
-        ? auction.currentPrice
-        : (auction?.startingPrice ?? 0);
-    const minAllowed = current + minInc;
+    const minInc = getEffectiveMinIncrement(auction);
+    const current = getEffectiveAuctionPrice(auction);
+    const minAllowed = bids.length === 0 && !auction?.winnerId ? (auction?.startingPrice ?? 0) : current + minInc;
     if (amount < minAllowed) {
       setErrorMsg(`Bid must be at least ${formatINR(minAllowed, 2)}`);
       return;
@@ -368,12 +372,8 @@ export const AuctionDetailPage: React.FC = () => {
   }
 
   const startingPrice = auction.startingPrice ?? 0;
-  const currentPrice = (auction.currentHighestBid && auction.currentHighestBid > 0)
-    ? auction.currentHighestBid
-    : (auction.currentPrice && auction.currentPrice > 0)
-      ? auction.currentPrice
-      : startingPrice;
-  const minIncrement = auction.minIncrement ?? auction.minBidIncrement ?? auction.minimumIncrement ?? 1;
+  const currentPrice = getEffectiveAuctionPrice(auction);
+  const minIncrement = getEffectiveMinIncrement(auction);
   const minNextBid = bids.length === 0 && !auction.winnerId ? startingPrice : currentPrice + minIncrement;
   const isLive = auction.status === 'ACTIVE';
   const canControlAuction = Boolean(user && (user.id === auction.sellerId || user.role === 'ADMIN') && isLive);
@@ -384,10 +384,8 @@ export const AuctionDetailPage: React.FC = () => {
   const amountToCheck = !isNaN(parsedEnteredBid) && parsedEnteredBid > 0 ? parsedEnteredBid : minNextBid;
   const hasInsufficientPurse = Boolean(user && purseBalance < amountToCheck);
 
-  const defaultImg = 'https://images.unsplash.com/photo-1524805444758-089113d48a6d?auto=format&fit=crop&w=1200&q=80';
-
   return (
-    <div className="min-h-screen bg-cream text-black py-10 px-6 sm:px-8">
+    <div className="min-h-screen bg-cream text-black py-10 px-4 sm:px-8">
       <div className="max-w-7xl mx-auto space-y-8">
 
         {/* Top Bar */}
@@ -437,7 +435,7 @@ export const AuctionDetailPage: React.FC = () => {
 
             <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-sm text-xs font-mono font-bold border border-cream-border bg-white text-black shadow-sm">
               <span className={`w-2 h-2 rounded-full ${wsConnected ? 'bg-emerald-600 animate-pulse' : 'bg-neutral-400'}`}></span>
-              {wsConnected ? 'WebSocket Live' : 'Live Feed'}
+              {wsConnected ? 'WebSocket Live' : 'Auto-Sync Mode'}
             </span>
           </div>
         </div>
@@ -480,26 +478,28 @@ export const AuctionDetailPage: React.FC = () => {
         <div className={`grid gap-8 ${viewLayout === 'theater' ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-3'}`}>
 
           {/* Lot Gallery & Details */}
-          <div className={`${viewLayout === 'theater' ? 'space-y-6' : 'lg:col-span-2 space-y-6'}`}>
+          <div className={`${viewLayout === 'theater' ? 'space-y-6 min-w-0' : 'lg:col-span-2 space-y-6 min-w-0'}`}>
             <div className="bg-white rounded-sm border border-cream-border overflow-hidden shadow-sm">
-              <div className={`${viewLayout === 'theater' ? 'h-[32rem]' : 'h-96'} w-full bg-neutral-950 overflow-hidden relative border-b border-cream-border`}>
+              <div className={`${viewLayout === 'theater' ? 'h-80 sm:h-[32rem]' : 'h-72 sm:h-96'} w-full bg-neutral-950 overflow-hidden relative border-b border-cream-border`}>
                 <img
-                  src={auction.imageUrl || defaultImg}
+                  src={auction.imageUrl || FALLBACK_AUCTION_IMAGE}
                   alt={auction.title}
                   onError={(e) => {
-                    (e.target as HTMLImageElement).src = defaultImg;
+                    const img = e.currentTarget;
+                    img.onerror = null;
+                    img.src = FALLBACK_AUCTION_IMAGE;
                   }}
                   className={`w-full h-full transition-all duration-300 ${imageFit === 'contain' ? 'object-contain p-4' : 'object-cover'}`}
                 />
-                <div className="absolute top-4 left-4 flex items-center gap-2">
-                  <span className="px-3 py-1.5 rounded-sm text-xs font-bold uppercase tracking-widest bg-gold text-black border border-gold-dark flex items-center gap-1.5 shadow-sm">
-                    <Tag className="w-3.5 h-3.5 text-black" />
+                <div className="absolute top-3 left-3 right-3 flex flex-wrap items-center gap-2">
+                  <span className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-sm text-[11px] sm:text-xs font-bold uppercase tracking-widest bg-gold text-black border border-gold-dark flex items-center gap-1.5 shadow-sm">
+                    <Tag className="w-3.5 h-3.5 text-black" aria-hidden="true" />
                     {auction.category}
                   </span>
-                  <span className={`px-3 py-1.5 rounded-sm text-xs font-mono font-bold border shadow-sm flex items-center gap-1.5 ${
+                  <span className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-sm text-[11px] sm:text-xs font-mono font-bold border shadow-sm flex items-center gap-1.5 ${
                     isLive ? 'bg-midnight/90 text-white border-white/25' : 'bg-white text-black border-neutral-300'
                   }`}>
-                    <Clock className="w-3.5 h-3.5 text-gold" />
+                    <Clock className="w-3.5 h-3.5 text-gold" aria-hidden="true" />
                     {countdownText}
                   </span>
                 </div>
@@ -508,36 +508,36 @@ export const AuctionDetailPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setImageFit(prev => prev === 'cover' ? 'contain' : 'cover')}
-                  className="absolute bottom-4 right-4 px-3 py-1.5 rounded-sm bg-white/95 hover:bg-gold text-black border border-neutral-300 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition-colors"
+                  className="absolute bottom-3 right-3 px-3 py-1.5 rounded-sm bg-white/95 hover:bg-gold text-black border border-neutral-300 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition-colors"
                 >
                   {imageFit === 'cover' ? (
                     <>
-                      <Expand className="w-3.5 h-3.5 text-black" />
+                      <Expand className="w-3.5 h-3.5 text-black" aria-hidden="true" />
                       <span>Fit Full Image</span>
                     </>
                   ) : (
                     <>
-                      <Minimize2 className="w-3.5 h-3.5 text-black" />
+                      <Minimize2 className="w-3.5 h-3.5 text-black" aria-hidden="true" />
                       <span>Fill Frame</span>
                     </>
                   )}
                 </button>
               </div>
 
-              <div className="p-8 space-y-6">
+              <div className="p-5 sm:p-8 space-y-6">
                 <div>
                   <span className="text-[10px] uppercase tracking-[0.25em] font-bold text-gold-dark block mb-1">
                     Lot #{auction.id} • {auction.status}
                   </span>
-                  <h1 className="font-serif text-3xl sm:text-4xl font-bold text-black mb-3">
+                  <h1 className="font-serif text-2xl sm:text-4xl font-bold text-black mb-3 break-words">
                     {auction.title}
                   </h1>
-                  <p className="text-sm text-black leading-relaxed font-sans">
+                  <p className="text-sm text-black leading-relaxed font-sans break-words">
                     {auction.description}
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-5 rounded-sm bg-cream border border-cream-border text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 p-4 sm:p-5 rounded-sm bg-cream border border-cream-border text-xs">
                   <div>
                     <span className="text-neutral-700 uppercase tracking-wider font-semibold text-[10px] block mb-1">Starting Price</span>
                     <span className="text-black font-bold font-mono text-sm">{formatINR(startingPrice, 2)}</span>
@@ -548,7 +548,7 @@ export const AuctionDetailPage: React.FC = () => {
                   </div>
                   <div>
                     <span className="text-neutral-700 uppercase tracking-wider font-semibold text-[10px] block mb-1">Consignor</span>
-                    <span className="text-black font-bold text-sm">{auction.sellerName || `Seller #${auction.sellerId}`}</span>
+                    <span className="text-black font-bold text-sm break-words">{auction.sellerName || `Seller #${auction.sellerId}`}</span>
                   </div>
                   <div>
                     <span className="text-neutral-700 uppercase tracking-wider font-semibold text-[10px] block mb-1">Closing Date &amp; Time</span>
@@ -559,7 +559,7 @@ export const AuctionDetailPage: React.FC = () => {
             </div>
 
             {/* Bid History Table */}
-            <div className="bg-white rounded-sm border border-cream-border p-8 shadow-sm">
+            <div className="bg-white rounded-sm border border-cream-border p-5 sm:p-8 shadow-sm">
               <h3 className="font-serif text-xl font-bold text-black mb-4 flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-gold-dark" />
                 Verified Bid History ({bids.length})
@@ -606,8 +606,8 @@ export const AuctionDetailPage: React.FC = () => {
           </div>
 
           {/* Right Column: Bid Placement Panel */}
-          <div className="space-y-6">
-            <div className="bg-white rounded-sm border border-cream-border p-8 shadow-sm sticky top-24">
+          <div className="space-y-6 min-w-0">
+            <div className="bg-white rounded-sm border border-cream-border p-5 sm:p-8 shadow-sm lg:sticky lg:top-24">
               <div className="flex items-center justify-between gap-2 mb-1">
                 <div className="text-[10px] uppercase tracking-[0.2em] text-black font-bold">
                   {auction.status === 'ACTIVE' ? 'Current Highest Bid' : 'Final Settled Price'}
@@ -695,113 +695,145 @@ export const AuctionDetailPage: React.FC = () => {
                 </div>
               )}
 
-              {isLive && (
+              {isLive && !user && (
+                <div className="p-5 rounded-sm bg-cream border border-cream-border text-center space-y-3">
+                  <p className="text-xs font-bold uppercase tracking-wider text-black">
+                    Sign In to Participate
+                  </p>
+                  <p className="text-xs text-neutral-700">
+                    Authenticate with your Collector account to place escrow-verified bids on this lot.
+                  </p>
+                  <div className="flex flex-wrap gap-2 justify-center pt-1">
+                    <Link
+                      to="/login"
+                      className="px-4 py-2 rounded-sm bg-gold hover:bg-gold-hover text-black border border-gold-dark text-xs uppercase tracking-wider font-bold"
+                    >
+                      Sign In to Bid
+                    </Link>
+                    <Link
+                      to="/register"
+                      className="px-4 py-2 rounded-sm bg-white hover:bg-neutral-100 text-black border border-neutral-300 text-xs uppercase tracking-wider font-bold"
+                    >
+                      Register
+                    </Link>
+                  </div>
+                </div>
+              )}
+
+              {isLive && user && user.id === auction.sellerId && (
+                <div className="p-4 rounded-sm bg-cream border border-gold-dark text-xs font-semibold text-black">
+                  You are the consignor of this lot. Use the Seller Controls above to extend closing time or settle early.
+                </div>
+              )}
+
+              {isLive && user && user.id !== auction.sellerId && (
                 <form onSubmit={handlePlaceBid} className="space-y-5">
                   <div>
-                    <label className="text-[11px] uppercase tracking-wider text-black font-bold block mb-2">
+                    <label htmlFor="bid-amount-input" className="text-[11px] uppercase tracking-wider text-black font-bold block mb-2">
                       Your Offer (Min: {formatINR(minNextBid, 2)})
                     </label>
                     <div className="relative">
                       <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-black font-bold">₹</span>
                       <input
+                        id="bid-amount-input"
                         type="number"
                         step="0.01"
                         min={minNextBid}
                         value={bidAmount}
                         onChange={(e) => setBidAmount(e.target.value)}
                         placeholder={minNextBid.toFixed(2)}
-                        className="w-full pl-8 pr-4 py-3 rounded-sm bg-cream border border-neutral-300 text-black placeholder:text-neutral-500 font-mono font-bold text-lg focus:outline-none focus:border-gold transition-colors"
+                        className="w-full min-w-0 pl-8 pr-4 py-3 rounded-sm bg-cream border border-neutral-300 text-black placeholder:text-neutral-500 font-mono font-bold text-lg focus:outline-none focus:border-gold transition-colors"
                       />
                     </div>
                   </div>
 
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => setBidAmount((minNextBid).toFixed(2))}
-                      className="flex-1 py-2 rounded-sm bg-cream border border-neutral-300 text-xs font-mono font-bold text-black hover:bg-gold hover:border-gold-dark transition-colors"
+                      className="flex-1 min-w-[90px] py-2 px-2 rounded-sm bg-cream border border-neutral-300 text-xs font-mono font-bold text-black hover:bg-gold hover:border-gold-dark transition-colors"
                     >
                       Min ({formatINR(minNextBid)})
                     </button>
                     <button
                       type="button"
                       onClick={() => setBidAmount((minNextBid + 500).toFixed(2))}
-                      className="flex-1 py-2 rounded-sm bg-cream border border-neutral-300 text-xs font-mono font-bold text-black hover:bg-gold hover:border-gold-dark transition-colors"
+                      className="flex-1 min-w-[75px] py-2 px-2 rounded-sm bg-cream border border-neutral-300 text-xs font-mono font-bold text-black hover:bg-gold hover:border-gold-dark transition-colors"
                     >
                       +₹500
                     </button>
                     <button
                       type="button"
                       onClick={() => setBidAmount((minNextBid + 1000).toFixed(2))}
-                      className="flex-1 py-2 rounded-sm bg-cream border border-neutral-300 text-xs font-mono font-bold text-black hover:bg-gold hover:border-gold-dark transition-colors"
+                      className="flex-1 min-w-[75px] py-2 px-2 rounded-sm bg-cream border border-neutral-300 text-xs font-mono font-bold text-black hover:bg-gold hover:border-gold-dark transition-colors"
                     >
                       +₹1,000
                     </button>
                   </div>
 
                   {/* Coupon Integration Widget */}
-                  {user && user.id !== auction.sellerId && (
-                    <div className="p-4 rounded-sm bg-cream border border-cream-border space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] uppercase tracking-wider font-bold text-black flex items-center gap-1.5">
-                          <Ticket className="w-3.5 h-3.5 text-gold-dark" />
-                          Apply Promo Coupon
-                        </span>
-                        {appliedCoupon?.valid && (
-                          <span className="px-2 py-0.5 rounded-sm bg-emerald-100 border border-emerald-300 text-emerald-800 text-[10px] font-bold">
-                            -{formatINR(appliedCoupon.discountAmount, 2)} OFF
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={couponCode}
-                          onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                          placeholder="Enter code (e.g. VIP10)"
-                          className="flex-1 px-3 py-2 rounded-sm bg-white border border-neutral-300 text-black font-mono text-xs uppercase font-bold focus:outline-none focus:border-gold"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleApplyCoupon()}
-                          disabled={applyingCoupon}
-                          className="px-3.5 py-2 rounded-sm bg-gold hover:bg-gold-hover text-black border border-gold-dark text-xs uppercase font-bold transition-colors"
-                        >
-                          {applyingCoupon ? '...' : 'Apply'}
-                        </button>
-                      </div>
-
-                      {activeCoupons.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {activeCoupons.map((c) => (
-                            <button
-                              key={c.id}
-                              type="button"
-                              onClick={() => handleApplyCoupon(c.code)}
-                              className="px-2 py-1 rounded-sm bg-white hover:bg-gold border border-neutral-300 text-[10px] font-mono font-bold text-black transition-colors"
-                              title={c.description || c.code}
-                            >
-                              {c.code} ({c.discountType === 'PERCENTAGE' ? `${c.discountValue}%` : `₹${c.discountValue}`})
-                            </button>
-                          ))}
-                        </div>
-                      )}
-
-                      {couponMsg && (
-                        <p className={`text-[11px] font-semibold ${couponMsg.type === 'ok' ? 'text-emerald-800' : 'text-red-700'}`}>
-                          {couponMsg.text}
-                        </p>
-                      )}
-
+                  <div className="p-4 rounded-sm bg-cream border border-cream-border space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor="promo-coupon-input" className="text-[10px] uppercase tracking-wider font-bold text-black flex items-center gap-1.5">
+                        <Ticket className="w-3.5 h-3.5 text-gold-dark" aria-hidden="true" />
+                        Apply Promo Coupon
+                      </label>
                       {appliedCoupon?.valid && (
-                        <div className="text-[11px] font-mono text-black bg-white p-2 rounded-sm border border-cream-border flex justify-between">
-                          <span>Net Settlement Est.:</span>
-                          <span className="font-bold text-emerald-800">{formatINR(appliedCoupon.finalAmount, 2)}</span>
-                        </div>
+                        <span className="px-2 py-0.5 rounded-sm bg-emerald-100 border border-emerald-300 text-emerald-800 text-[10px] font-bold">
+                          -{formatINR(appliedCoupon.discountAmount, 2)} OFF
+                        </span>
                       )}
                     </div>
-                  )}
+
+                    <div className="flex flex-wrap sm:flex-nowrap gap-2">
+                      <input
+                        id="promo-coupon-input"
+                        type="text"
+                        aria-label="Promo coupon code"
+                        value={couponCode}
+                        onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                        placeholder="Enter code (e.g. VIP10)"
+                        className="min-w-0 flex-1 px-3 py-2 rounded-sm bg-white border border-neutral-300 text-black font-mono text-xs uppercase font-bold focus:outline-none focus:border-gold"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleApplyCoupon()}
+                        disabled={applyingCoupon}
+                        className="px-3.5 py-2 rounded-sm bg-gold hover:bg-gold-hover text-black border border-gold-dark text-xs uppercase font-bold transition-colors shrink-0"
+                      >
+                        {applyingCoupon ? '...' : 'Apply'}
+                      </button>
+                    </div>
+
+                    {activeCoupons.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {activeCoupons.map((c) => (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => handleApplyCoupon(c.code)}
+                            className="px-2 py-1 rounded-sm bg-white hover:bg-gold border border-neutral-300 text-[10px] font-mono font-bold text-black transition-colors"
+                            title={c.description || c.code}
+                          >
+                            {c.code} ({c.discountType === 'PERCENTAGE' ? `${c.discountValue}%` : `₹${c.discountValue}`})
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {couponMsg && (
+                      <p className={`text-[11px] font-semibold ${couponMsg.type === 'ok' ? 'text-emerald-800' : 'text-red-700'}`}>
+                        {couponMsg.text}
+                      </p>
+                    )}
+
+                    {appliedCoupon?.valid && (
+                      <div className="text-[11px] font-mono text-black bg-white p-2 rounded-sm border border-cream-border flex justify-between">
+                        <span>Net Settlement Est.:</span>
+                        <span className="font-bold text-emerald-800">{formatINR(appliedCoupon.finalAmount, 2)}</span>
+                      </div>
+                    )}
+                  </div>
 
                   <button
                     type="submit"
@@ -819,7 +851,7 @@ export const AuctionDetailPage: React.FC = () => {
                           ? 'Insufficient Purse Balance'
                           : 'Place Official Bid'}
                     </span>
-                    <ArrowUpRight className="w-4 h-4 text-black" />
+                    <ArrowUpRight className="w-4 h-4 text-black" aria-hidden="true" />
                   </button>
                 </form>
               )}

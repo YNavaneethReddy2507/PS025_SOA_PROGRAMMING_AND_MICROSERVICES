@@ -1,6 +1,6 @@
 @echo off
-title PS025 Microservices Terminator
-echo Stopping all PS025 microservice processes on ports 8761, 8080, 8081, 8082, 8083, 8084...
+title BidVelocity Microservices Terminator
+echo Stopping all BidVelocity microservice processes on ports 8761, 8080, 8081, 8082, 8083, 8084...
 
 for %%P in (8761 8080 8081 8082 8083 8084) do (
     for /f "tokens=5" %%a in ('netstat -aon ^| findstr :%%P ^| findstr LISTENING') do (
@@ -10,4 +10,3 @@ for %%P in (8761 8080 8081 8082 8083 8084) do (
 )
 
 echo All services stopped successfully.
-pause

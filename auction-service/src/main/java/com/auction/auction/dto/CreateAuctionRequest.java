@@ -22,6 +22,7 @@ public class CreateAuctionRequest {
     @DecimalMin(value = "0.01", message = "Starting price must be greater than 0")
     private BigDecimal startingPrice;
 
+    @DecimalMin(value = "0.00", message = "Reserve price cannot be negative")
     private BigDecimal reservePrice;
 
     @DecimalMin(value = "0.01", message = "Minimum increment must be greater than 0")

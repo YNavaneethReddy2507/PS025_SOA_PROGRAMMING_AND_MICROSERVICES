@@ -1,3 +1,8 @@
+import type { AuctionItem } from '../types';
+
+export const FALLBACK_AUCTION_IMAGE =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='600' viewBox='0 0 800 600'%3E%3Crect width='800' height='600' fill='%230D131F'/%3E%3Crect x='24' y='24' width='752' height='552' fill='none' stroke='%23C5A880' stroke-opacity='0.35' stroke-width='2'/%3E%3Ctext x='400' y='290' text-anchor='middle' fill='%23C5A880' font-family='Georgia, serif' font-size='28' letter-spacing='6'%3EBIDVELOCITY%3C/text%3E%3Ctext x='400' y='330' text-anchor='middle' fill='%23F7F4EE' fill-opacity='0.65' font-family='sans-serif' font-size='13' letter-spacing='3'%3ECURATED LOT ARCHIVE%3C/text%3E%3C/svg%3E";
+
 export const formatINR = (amount: number | undefined | null, decimals = 0): string => {
   const val = typeof amount === 'number' && !Number.isNaN(amount) ? amount : 0;
   return `₹${val.toLocaleString('en-IN', {
@@ -38,4 +43,26 @@ export const formatCountdown = (endTime: string, nowMs: number = Date.now(), inc
     return `${days}d ${String(hours).padStart(2, '0')}h ${String(minutes).padStart(2, '0')}m ${String(seconds).padStart(2, '0')}s`;
   }
   return `${days}d ${String(hours).padStart(2, '0')}h ${String(minutes).padStart(2, '0')}m`;
+};
+
+export const getEffectiveAuctionPrice = (auction?: AuctionItem | null): number => {
+  if (!auction) return 0;
+  if (auction.currentHighestBid && auction.currentHighestBid > 0) return auction.currentHighestBid;
+  if (auction.currentPrice && auction.currentPrice > 0) return auction.currentPrice;
+  return auction.startingPrice ?? 0;
+};
+
+export const getEffectiveMinIncrement = (auction?: AuctionItem | null): number => {
+  if (!auction) return 1;
+  return auction.minIncrement ?? auction.minBidIncrement ?? auction.minimumIncrement ?? 1;
+};
+
+export const extractApiErrorMessage = (err: unknown, fallback = 'Request failed'): string => {
+  const axErr = err as { response?: { data?: { message?: string } | string } };
+  const data = axErr?.response?.data;
+  if (typeof data === 'string' && data.trim()) return data;
+  if (data && typeof data === 'object' && typeof data.message === 'string' && data.message.trim()) {
+    return data.message;
+  }
+  return fallback;
 };

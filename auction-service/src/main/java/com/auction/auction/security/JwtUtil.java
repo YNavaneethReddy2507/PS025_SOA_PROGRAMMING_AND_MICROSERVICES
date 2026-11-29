@@ -9,13 +9,18 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
+import java.util.Date;
+import java.util.Map;
 
 @Component
 public class JwtUtil {
 
     private final SecretKey key;
 
-    public JwtUtil(@Value("${jwt.secret:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}") String secret) {
+    public JwtUtil(@Value("${jwt.secret:}") String secret) {
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException("jwt.secret / JWT_SECRET environment variable must be configured");
+        }
         byte[] keyBytes = Decoders.BASE64.decode(secret);
         this.key = Keys.hmacShaKeyFor(keyBytes);
     }
@@ -38,5 +43,16 @@ public class JwtUtil {
         } catch (JwtException | IllegalArgumentException e) {
             return false;
         }
+    }
+
+    public String generateInternalServiceToken() {
+        long now = System.currentTimeMillis();
+        return Jwts.builder()
+                .claims(Map.of("userId", -1L, "role", "INTERNAL_SERVICE"))
+                .subject("auction-service-internal")
+                .issuedAt(new Date(now))
+                .expiration(new Date(now + 60_000L))
+                .signWith(this.key)
+                .compact();
     }
 }

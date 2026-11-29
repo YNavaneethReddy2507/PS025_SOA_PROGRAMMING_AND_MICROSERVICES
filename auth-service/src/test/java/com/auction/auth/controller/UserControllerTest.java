@@ -111,9 +111,10 @@ class UserControllerTest {
     }
 
     @Test
-    @DisplayName("PUT /api/users/{id}/role updates user role when authenticated")
+    @DisplayName("PUT /api/users/{id}/role allows ADMIN to update user role and blocks non-admin with 403")
     void testUpdateUserRole() throws Exception {
-        String token = jwtTokenProvider.generateToken(1L, "john@example.com", "john_doe", Role.BUYER);
+        String buyerToken = jwtTokenProvider.generateToken(1L, "john@example.com", "john_doe", Role.BUYER);
+        String adminToken = jwtTokenProvider.generateToken(99L, "admin@example.com", "sysadmin", Role.ADMIN);
 
         UpdateRoleRequest request = UpdateRoleRequest.builder()
                 .role(Role.SELLER)
@@ -129,12 +130,46 @@ class UserControllerTest {
 
         when(authService.updateUserRole(eq(1L), eq(Role.SELLER))).thenReturn(updated);
 
+        // Non-admin cannot promote or change roles
         mockMvc.perform(put("/api/users/1/role")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + buyerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden());
+
+        // Admin succeeds
+        mockMvc.perform(put("/api/users/1/role")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("SELLER"));
+    }
+
+    @Test
+    @DisplayName("GET /api/users/{id} blocks IDOR across users and ignores spoofed X-User-Id headers")
+    void testGetUserByIdPreventsIdorAndSpoofing() throws Exception {
+        String buyerToken = jwtTokenProvider.generateToken(2L, "alice@example.com", "alice_seller", Role.BUYER);
+        UserResponse aliceProfile = UserResponse.builder()
+                .id(2L)
+                .username("alice_seller")
+                .email("alice@example.com")
+                .role(Role.BUYER)
+                .createdAt(LocalDateTime.now())
+                .build();
+        when(authService.getUserById(2L)).thenReturn(aliceProfile);
+
+        // User 2 cannot read User 1's profile
+        mockMvc.perform(get("/api/users/1")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + buyerToken))
+                .andExpect(status().isForbidden());
+
+        // Spoofed X-User-Id: 1 must be ignored in favor of JWT claim userId=2
+        mockMvc.perform(get("/api/users/me")
+                        .header("X-User-Id", "1")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + buyerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(2));
     }
 
     @Test

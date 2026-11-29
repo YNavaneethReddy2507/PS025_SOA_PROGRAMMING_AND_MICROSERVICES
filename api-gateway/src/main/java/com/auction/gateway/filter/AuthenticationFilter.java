@@ -38,6 +38,7 @@ public class AuthenticationFilter extends AbstractGatewayFilterFactory<Authentic
                         httpHeaders.remove("X-User-Id");
                         httpHeaders.remove("X-User-Email");
                         httpHeaders.remove("X-User-Role");
+                        httpHeaders.remove("X-Internal-Service");
                     });
 
             if (validator.isSecured.test(request)) {
@@ -60,14 +61,23 @@ public class AuthenticationFilter extends AbstractGatewayFilterFactory<Authentic
                     }
 
                     Claims claims = jwtUtil.extractAllClaims(token);
-                    String userId = String.valueOf(claims.get("userId"));
+                    Object userIdObj = claims.get("userId");
+                    Object roleObj = claims.get("role");
+                    if (userIdObj == null || roleObj == null) {
+                        log.warn("Missing userId/role claim for request: {}", request.getURI().getPath());
+                        return onError(exchange, "Invalid JWT claims", HttpStatus.UNAUTHORIZED);
+                    }
+                    String userId = String.valueOf(userIdObj);
                     String email = claims.getSubject();
-                    String role = String.valueOf(claims.get("role"));
+                    String role = String.valueOf(roleObj);
+                    if ("INTERNAL_SERVICE".equalsIgnoreCase(role) || "ROLE_INTERNAL_SERVICE".equalsIgnoreCase(role)) {
+                        return onError(exchange, "Forbidden role", HttpStatus.FORBIDDEN);
+                    }
 
                     // Forward validated user credentials to downstream services
                     ServerHttpRequest mutatedRequest = sanitizedBuilder
                             .header("X-User-Id", userId)
-                            .header("X-User-Email", email)
+                            .header("X-User-Email", email != null ? email : "")
                             .header("X-User-Role", role)
                             .build();
 

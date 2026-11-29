@@ -12,6 +12,7 @@ import com.auction.auth.service.AuthService;
 import io.jsonwebtoken.Claims;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,7 +38,11 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        log.info("Processing user registration for username: {}", request.getUsername());
+        log.info("Processing new user registration request");
+
+        if (request.getRole() == Role.ADMIN) {
+            throw new AccessDeniedException("Administrator accounts cannot be self-registered");
+        }
 
         String email = request.getEmail().trim().toLowerCase();
         String username = request.getUsername().trim();
@@ -52,11 +57,13 @@ public class AuthServiceImpl implements AuthService {
             throw new UserAlreadyExistsException("Username is already taken: " + username);
         }
 
+        Role safeRole = (request.getRole() == Role.SELLER) ? Role.SELLER : Role.BUYER;
+
         User user = User.builder()
                 .username(username)
                 .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
-                .role(request.getRole() != null ? request.getRole() : Role.BUYER)
+                .role(safeRole)
                 .build();
 
         User savedUser = userRepository.save(user);
@@ -138,15 +145,49 @@ public class AuthServiceImpl implements AuthService {
         }
 
         Claims claims = jwtTokenProvider.extractAllClaims(token);
-        Long userId = claims.get("userId", Long.class);
+        Long userId = null;
+        try {
+            userId = claims.get("userId", Long.class);
+        } catch (Exception ignored) {
+            Object userIdClaim = claims.get("userId");
+            if (userIdClaim instanceof Number num) {
+                userId = num.longValue();
+            } else if (userIdClaim != null) {
+                try {
+                    userId = Long.valueOf(userIdClaim.toString());
+                } catch (NumberFormatException e) {
+                    return ValidateTokenResponse.builder()
+                            .valid(false)
+                            .message("Token claims are invalid")
+                            .build();
+                }
+            }
+        }
         String email = claims.getSubject();
         String roleStr = claims.get("role", String.class);
+        Role parsedRole = Role.BUYER;
+        if (roleStr != null) {
+            if ("INTERNAL_SERVICE".equalsIgnoreCase(roleStr)) {
+                return ValidateTokenResponse.builder()
+                        .valid(false)
+                        .message("Internal service tokens cannot validate as user sessions")
+                        .build();
+            }
+            try {
+                parsedRole = Role.fromString(roleStr);
+            } catch (IllegalArgumentException ex) {
+                return ValidateTokenResponse.builder()
+                        .valid(false)
+                        .message("Token role claim is invalid")
+                        .build();
+            }
+        }
 
         return ValidateTokenResponse.builder()
                 .valid(true)
                 .userId(userId)
                 .email(email)
-                .role(roleStr != null ? Role.valueOf(roleStr) : Role.BUYER)
+                .role(parsedRole)
                 .message("Token is valid")
                 .build();
     }

@@ -194,6 +194,12 @@ public class AuctionServiceImpl implements AuctionService {
             if (request.getImageUrl() != null) {
                 auction.setImageUrl(request.getImageUrl().trim());
             }
+            if (auction.getWinnerId() != null && (request.getStartingPrice() != null
+                    || request.getMinimumIncrement() != null || request.getReservePrice() != null)) {
+                throw new InvalidAuctionStateException(
+                        "Financial parameters cannot be modified after bids have been placed");
+            }
+
             if (request.getStartingPrice() != null) {
                 if (request.getStartingPrice().compareTo(BigDecimal.ZERO) <= 0) {
                     throw new IllegalArgumentException("Starting price must be greater than 0");
@@ -548,6 +554,9 @@ public class AuctionServiceImpl implements AuctionService {
     private String resolveSellerName(Long sellerId) {
         if (sellerId == null)
             return null;
+        if (sellerUsernameCache.size() > 5000) {
+            sellerUsernameCache.clear();
+        }
         String cached = sellerUsernameCache.get(sellerId);
         if (cached != null)
             return cached;

@@ -2,9 +2,11 @@ package com.auction.auction.service;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+/**
+ * Retained for backwards compatibility; periodic expiration sweeps are handled by AuctionExpirationScheduler.
+ */
 @Component
 public class AuctionScheduler {
 
@@ -16,9 +18,8 @@ public class AuctionScheduler {
         this.auctionService = auctionService;
     }
 
-    @Scheduled(fixedDelay = 10000) // check every 10 seconds
     public void processExpiredAuctions() {
-        log.debug("Running scheduled check for expired auctions...");
+        log.debug("Delegated auction expiration check...");
         auctionService.checkAndCloseExpiredAuctions();
     }
 }

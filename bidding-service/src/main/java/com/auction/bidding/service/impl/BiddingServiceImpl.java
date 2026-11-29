@@ -273,7 +273,7 @@ public class BiddingServiceImpl implements BiddingService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public ClearanceResultDto calculateClearance(Long auctionId) {
         log.info("Calculating deterministic clearance for auction ID: {}", auctionId);
 

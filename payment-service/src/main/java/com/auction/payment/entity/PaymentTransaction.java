@@ -11,7 +11,9 @@ import java.time.LocalDateTime;
         name = "payment_transactions",
         indexes = {
                 @Index(name = "idx_tx_id", columnList = "transaction_id", unique = true),
-                @Index(name = "idx_tx_auction_id", columnList = "auction_id")
+                @Index(name = "idx_tx_auction_id", columnList = "auction_id"),
+                @Index(name = "idx_tx_buyer_id", columnList = "buyer_id"),
+                @Index(name = "idx_tx_seller_id", columnList = "seller_id")
         }
 )
 public class PaymentTransaction {

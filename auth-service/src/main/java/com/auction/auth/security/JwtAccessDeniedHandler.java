@@ -35,7 +35,7 @@ public class JwtAccessDeniedHandler implements AccessDeniedHandler {
         ErrorResponse errorResponse = ErrorResponse.builder()
                 .status(HttpStatus.FORBIDDEN.value())
                 .error(HttpStatus.FORBIDDEN.getReasonPhrase())
-                .message("Access is denied: " + accessDeniedException.getMessage())
+                .message("Access is denied")
                 .path(request.getRequestURI())
                 .timestamp(LocalDateTime.now())
                 .build();

@@ -7,7 +7,10 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "coupons")
+@Table(name = "coupons", indexes = {
+        @Index(name = "idx_coupon_active_created", columnList = "active, created_at"),
+        @Index(name = "idx_coupon_expires", columnList = "expires_at")
+})
 public class Coupon {
 
     @Id
@@ -48,6 +51,9 @@ public class Coupon {
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
+
+    @Version
+    private Long version;
 
     public Coupon() {
     }

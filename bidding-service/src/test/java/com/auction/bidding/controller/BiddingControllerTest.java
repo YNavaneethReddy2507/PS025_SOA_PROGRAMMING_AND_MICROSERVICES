@@ -103,10 +103,16 @@ class BiddingControllerTest {
 
         when(biddingService.getBidById(10L)).thenReturn(response);
 
-        mockMvc.perform(get("/api/bids/10"))
+        mockMvc.perform(get("/api/bids/10")
+                        .header("X-User-Id", 2L))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(10L))
                 .andExpect(jsonPath("$.amount").value(150.00));
+
+        // Another bidder is blocked (403 Forbidden)
+        mockMvc.perform(get("/api/bids/10")
+                        .header("X-User-Id", 99L))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -161,7 +167,13 @@ class BiddingControllerTest {
 
         when(biddingService.calculateClearance(1L)).thenReturn(result);
 
-        mockMvc.perform(get("/api/bids/auction/1/clearance"))
+        mockMvc.perform(get("/api/bids/auction/1/clearance")
+                        .header("X-User-Role", "BUYER"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/bids/auction/1/clearance")
+                        .header(org.springframework.http.HttpHeaders.AUTHORIZATION,
+                                "Bearer " + jwtUtil.generateInternalServiceToken()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.auctionId").value(1L))
                 .andExpect(jsonPath("$.winningBidderId").value(2L))

@@ -126,6 +126,23 @@ class AuthServiceImplTest {
     }
 
     @Test
+    @DisplayName("Test registration with ADMIN role is rejected to prevent privilege escalation")
+    void testRegisterAdminRoleRejected() {
+        RegisterRequest adminRequest = RegisterRequest.builder()
+                .username("wannabe_admin")
+                .email("wannabe@example.com")
+                .password("password123")
+                .role(Role.ADMIN)
+                .build();
+
+        assertThrows(
+                org.springframework.security.access.AccessDeniedException.class,
+                () -> authService.register(adminRequest)
+        );
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
     @DisplayName("Test successful login with email returns JWT")
     void testLoginSuccessWithEmail() {
         when(userRepository.findByEmail("john@example.com")).thenReturn(Optional.of(sampleUser));

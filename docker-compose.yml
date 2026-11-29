@@ -1,21 +1,18 @@
-version: '3.8'
-
 services:
   mysql:
     image: mysql:8.0
     container_name: auction-mysql
-    restart: always
+    restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
-    ports:
-      - "${MYSQL_PORT:-3306}:3306"
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      TZ: Asia/Kolkata
     volumes:
-      - ./init-mysql.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./init-mysql.sql:/docker-entrypoint-initdb.d/init.sql:ro
       - mysql-data:/var/lib/mysql
     networks:
       - auction-network
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-rootpassword}"]
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h 127.0.0.1 -u root"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -24,47 +21,62 @@ services:
     build:
       context: ./eureka-server
     container_name: eureka-server
-    ports:
-      - "${EUREKA_PORT:-8761}:8761"
+    restart: unless-stopped
     environment:
-      - SPRING_PROFILES_ACTIVE=docker
-      - EUREKA_HOSTNAME=eureka-server
+      SPRING_PROFILES_ACTIVE: docker
+      EUREKA_HOSTNAME: eureka-server
+      TZ: Asia/Kolkata
     networks:
       - auction-network
     healthcheck:
-      test: ["CMD-SHELL", "wget --spider -q http://localhost:8761/actuator/health || exit 1"]
-      interval: 10s
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8761/actuator/health | grep -q '\"UP\"' || exit 1"]
+      interval: 15s
       timeout: 5s
       retries: 5
+      start_period: 25s
 
   api-gateway:
     build:
       context: ./api-gateway
     container_name: api-gateway
-    ports:
-      - "${GATEWAY_PORT:-8080}:8080"
+    restart: unless-stopped
     environment:
-      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=${EUREKA_URI:-http://eureka-server:8761/eureka/}
-      - JWT_SECRET=${JWT_SECRET:-404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${EUREKA_URI:-http://eureka-server:8761/eureka/}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+      TZ: Asia/Kolkata
     depends_on:
       eureka-server:
         condition: service_healthy
     networks:
       - auction-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '\"UP\"' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
 
   auth-service:
     build:
       context: ./auth-service
     container_name: auth-service
-    ports:
-      - "${AUTH_PORT:-8081}:8081"
+    restart: unless-stopped
     environment:
-      - SPRING_DATASOURCE_URL=${AUTH_DB_URL:-jdbc:mysql://mysql:3306/auth_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true}
-      - SPRING_DATASOURCE_USERNAME=${AUTH_DB_USER:-auth_user}
-      - SPRING_DATASOURCE_PASSWORD=${AUTH_DB_PASSWORD:-auth_pass}
-      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=${EUREKA_URI:-http://eureka-server:8761/eureka/}
-      - JWT_SECRET=${JWT_SECRET:-404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
-      - JWT_EXPIRATION_MS=${JWT_EXPIRATION_MS:-86400000}
+      SPRING_DATASOURCE_URL: ${AUTH_DB_URL:-jdbc:mysql://mysql:3306/auth_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=Asia/Kolkata&allowPublicKeyRetrieval=true}
+      SPRING_DATASOURCE_USERNAME: ${AUTH_DB_USER:-auth_user}
+      SPRING_DATASOURCE_PASSWORD: ${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD in .env}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${EUREKA_URI:-http://eureka-server:8761/eureka/}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+      APP_SECURITY_ALLOW_HEADER_AUTH: ${APP_SECURITY_ALLOW_HEADER_AUTH:-false}
+      JPA_DDL_AUTO: ${JPA_DDL_AUTO:-update}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_SYNC_PASSWORD: ${ADMIN_SYNC_PASSWORD:-false}
+      TZ: Asia/Kolkata
     depends_on:
       mysql:
         condition: service_healthy
@@ -72,19 +84,27 @@ services:
         condition: service_healthy
     networks:
       - auction-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/actuator/health | grep -q '\"UP\"' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   auction-service:
     build:
       context: ./auction-service
     container_name: auction-service
-    ports:
-      - "${AUCTION_PORT:-8082}:8082"
+    restart: unless-stopped
     environment:
-      - SPRING_DATASOURCE_URL=${AUCTION_DB_URL:-jdbc:mysql://mysql:3306/auction_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true}
-      - SPRING_DATASOURCE_USERNAME=${AUCTION_DB_USER:-auction_user}
-      - SPRING_DATASOURCE_PASSWORD=${AUCTION_DB_PASSWORD:-auction_pass}
-      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=${EUREKA_URI:-http://eureka-server:8761/eureka/}
-      - JWT_SECRET=${JWT_SECRET:-404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
+      SPRING_DATASOURCE_URL: ${AUCTION_DB_URL:-jdbc:mysql://mysql:3306/auction_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=Asia/Kolkata&allowPublicKeyRetrieval=true}
+      SPRING_DATASOURCE_USERNAME: ${AUCTION_DB_USER:-auction_user}
+      SPRING_DATASOURCE_PASSWORD: ${AUCTION_DB_PASSWORD:?Set AUCTION_DB_PASSWORD in .env}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${EUREKA_URI:-http://eureka-server:8761/eureka/}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      APP_SECURITY_ALLOW_HEADER_AUTH: ${APP_SECURITY_ALLOW_HEADER_AUTH:-false}
+      JPA_DDL_AUTO: ${JPA_DDL_AUTO:-update}
+      TZ: Asia/Kolkata
     depends_on:
       mysql:
         condition: service_healthy
@@ -92,19 +112,27 @@ services:
         condition: service_healthy
     networks:
       - auction-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8082/actuator/health | grep -q '\"UP\"' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   bidding-service:
     build:
       context: ./bidding-service
     container_name: bidding-service
-    ports:
-      - "${BIDDING_PORT:-8083}:8083"
+    restart: unless-stopped
     environment:
-      - SPRING_DATASOURCE_URL=${BIDDING_DB_URL:-jdbc:mysql://mysql:3306/bidding_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true}
-      - SPRING_DATASOURCE_USERNAME=${BIDDING_DB_USER:-bidding_user}
-      - SPRING_DATASOURCE_PASSWORD=${BIDDING_DB_PASSWORD:-bidding_pass}
-      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=${EUREKA_URI:-http://eureka-server:8761/eureka/}
-      - JWT_SECRET=${JWT_SECRET:-404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
+      SPRING_DATASOURCE_URL: ${BIDDING_DB_URL:-jdbc:mysql://mysql:3306/bidding_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=Asia/Kolkata&allowPublicKeyRetrieval=true}
+      SPRING_DATASOURCE_USERNAME: ${BIDDING_DB_USER:-bidding_user}
+      SPRING_DATASOURCE_PASSWORD: ${BIDDING_DB_PASSWORD:?Set BIDDING_DB_PASSWORD in .env}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${EUREKA_URI:-http://eureka-server:8761/eureka/}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      APP_SECURITY_ALLOW_HEADER_AUTH: ${APP_SECURITY_ALLOW_HEADER_AUTH:-false}
+      JPA_DDL_AUTO: ${JPA_DDL_AUTO:-update}
+      TZ: Asia/Kolkata
     depends_on:
       mysql:
         condition: service_healthy
@@ -112,20 +140,28 @@ services:
         condition: service_healthy
     networks:
       - auction-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8083/actuator/health | grep -q '\"UP\"' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   payment-service:
     build:
       context: ./payment-service
     container_name: payment-service
-    ports:
-      - "${PAYMENT_PORT:-8084}:8084"
+    restart: unless-stopped
     environment:
-      - SPRING_DATASOURCE_URL=${PAYMENT_DB_URL:-jdbc:mysql://mysql:3306/payment_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true}
-      - SPRING_DATASOURCE_USERNAME=${PAYMENT_DB_USER:-payment_user}
-      - SPRING_DATASOURCE_PASSWORD=${PAYMENT_DB_PASSWORD:-payment_pass}
-      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=${EUREKA_URI:-http://eureka-server:8761/eureka/}
-      - JWT_SECRET=${JWT_SECRET:-404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
-      - PLATFORM_FEE_PERCENTAGE=${PLATFORM_FEE_PERCENTAGE:-0.05}
+      SPRING_DATASOURCE_URL: ${PAYMENT_DB_URL:-jdbc:mysql://mysql:3306/payment_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=Asia/Kolkata&allowPublicKeyRetrieval=true}
+      SPRING_DATASOURCE_USERNAME: ${PAYMENT_DB_USER:-payment_user}
+      SPRING_DATASOURCE_PASSWORD: ${PAYMENT_DB_PASSWORD:?Set PAYMENT_DB_PASSWORD in .env}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${EUREKA_URI:-http://eureka-server:8761/eureka/}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      PLATFORM_FEE_PERCENTAGE: ${PLATFORM_FEE_PERCENTAGE:-0.05}
+      APP_SECURITY_ALLOW_HEADER_AUTH: ${APP_SECURITY_ALLOW_HEADER_AUTH:-false}
+      JPA_DDL_AUTO: ${JPA_DDL_AUTO:-update}
+      TZ: Asia/Kolkata
     depends_on:
       mysql:
         condition: service_healthy
@@ -133,15 +169,23 @@ services:
         condition: service_healthy
     networks:
       - auction-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8084/actuator/health | grep -q '\"UP\"' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   frontend:
     build:
       context: ./frontend
     container_name: auction-frontend
+    restart: unless-stopped
     ports:
       - "${FRONTEND_PORT:-3000}:80"
     depends_on:
-      - api-gateway
+      api-gateway:
+        condition: service_healthy
     networks:
       - auction-network
 

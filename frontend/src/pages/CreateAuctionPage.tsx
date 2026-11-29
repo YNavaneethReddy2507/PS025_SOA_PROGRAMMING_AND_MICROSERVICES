@@ -36,8 +36,9 @@ export const CreateAuctionPage: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      setError('Please select a valid image file (PNG, JPG, WebP).');
+    const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+    if (!allowedTypes.includes(file.type.toLowerCase())) {
+      setError('Please select a PNG, JPG, or WebP image file (SVG files are blocked for security).');
       return;
     }
 
@@ -120,7 +121,7 @@ export const CreateAuctionPage: React.FC = () => {
   };
 
   return (
-    <main className="min-h-screen bg-cream text-black py-16 px-6 sm:px-8">
+    <div className="min-h-screen bg-cream text-black py-12 sm:py-16 px-4 sm:px-8">
       <div className="max-w-3xl mx-auto space-y-8">
 
         <div>
@@ -312,7 +313,7 @@ export const CreateAuctionPage: React.FC = () => {
 
             {/* Mandatory Item Image Upload Feature */}
             <div className="p-6 rounded-sm bg-cream border border-cream-border space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="text-xs uppercase tracking-wider font-bold text-black flex items-center gap-1.5">
                     <ImageIcon className="w-4 h-4 text-gold-dark" />
@@ -323,10 +324,13 @@ export const CreateAuctionPage: React.FC = () => {
                   </span>
                 </div>
 
-                <div className="flex border border-cream-border rounded-sm text-xs overflow-hidden">
+                <div className="flex border border-cream-border rounded-sm text-xs overflow-hidden shrink-0">
                   <button
                     type="button"
-                    onClick={() => setImageInputMode('upload')}
+                    onClick={() => {
+                      setImageInputMode('upload');
+                      clearImage();
+                    }}
                     className={`px-3 py-1.5 font-bold transition-colors ${
                       imageInputMode === 'upload' ? 'bg-gold text-black border-r border-gold-dark' : 'text-black bg-white hover:bg-cream'
                     }`}
@@ -335,7 +339,10 @@ export const CreateAuctionPage: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setImageInputMode('url')}
+                    onClick={() => {
+                      setImageInputMode('url');
+                      clearImage();
+                    }}
                     className={`px-3 py-1.5 font-bold transition-colors ${
                       imageInputMode === 'url' ? 'bg-gold text-black' : 'text-black bg-white hover:bg-cream'
                     }`}
@@ -370,22 +377,24 @@ export const CreateAuctionPage: React.FC = () => {
                       </button>
                     </div>
                   ) : (
-                    <label className="border-2 border-dashed border-neutral-400 rounded-sm p-8 flex flex-col items-center justify-center cursor-pointer hover:border-gold transition-colors bg-white">
+                    <label className="border-2 border-dashed border-neutral-400 rounded-sm p-8 flex flex-col items-center justify-center cursor-pointer hover:border-gold transition-colors bg-white focus-within:ring-2 focus-within:ring-gold">
                       <Upload className="w-6 h-6 text-gold-dark mb-2" />
                       <span className="text-xs uppercase tracking-wider font-bold text-black">Click to upload item image</span>
                       <span className="text-[11px] text-neutral-600 mt-1">PNG, JPG, or WebP up to 5MB</span>
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/png,image/jpeg,image/webp"
                         onChange={handleImageFileChange}
-                        className="hidden"
+                        className="sr-only"
                       />
                     </label>
                   )}
                 </div>
               ) : (
                 <div>
+                  <label htmlFor="auction-image-url" className="sr-only">Item Image URL</label>
                   <input
+                    id="auction-image-url"
                     type="url"
                     value={imageUrl}
                     onChange={(e) => {
@@ -416,6 +425,6 @@ export const CreateAuctionPage: React.FC = () => {
           </form>
         </div>
       </div>
-    </main>
+    </div>
   );
 };

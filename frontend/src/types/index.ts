@@ -1,9 +1,10 @@
+export type UserRole = 'BUYER' | 'SELLER' | 'ADMIN';
+
 export interface User {
   id: number;
   username: string;
   email: string;
-  role: 'BUYER' | 'SELLER' | 'ADMIN';
-  token?: string;
+  role: UserRole;
 }
 
 export interface AuctionItem {
@@ -47,7 +48,22 @@ export interface BidRecord {
 export interface Wallet {
   userId: number;
   balance: number;
-  frozenBalance?: number;
+  lockedBalance?: number;
+  totalBalance?: number;
+}
+
+export interface WalletDepositRequestItem {
+  id: number;
+  requestId: string;
+  userId: number;
+  amount: number;
+  paymentReference?: string;
+  userNote?: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  reviewedByAdminId?: number;
+  adminRemarks?: string;
+  createdAt: string;
+  reviewedAt?: string;
 }
 
 export interface PaymentTransaction {
