@@ -38,6 +38,7 @@ logs/
 *.temp
 *.bak
 scratch/
+cloudflared.exe
 
 # IDE / Editor files
 .idea/
